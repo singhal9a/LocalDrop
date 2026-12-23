@@ -56,6 +56,10 @@ export default function App() {
       if(!response.ok)throw new Error(`WebRTC signaling failed (${response.status}).`);
       const result=await response.json() as {answerSdp:string;safetyNumber:string};
       const channel=await offer.acceptAnswer(result.answerSdp);
+      if(result.safetyNumber!==channel.safetyNumber){
+        channel.close();
+        throw new Error("Android and browser derived different safety numbers. The peer connection was closed.");
+      }
       channelRef.current=channel;
       setSafetyNumber(channel.safetyNumber);
       setIdentityVerified(false);
