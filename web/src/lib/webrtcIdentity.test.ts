@@ -28,7 +28,8 @@ describe("WebRTC DTLS safety number", () => {
     const first = await deriveWebRtcSafetyNumber(transcript);
     const second = await deriveWebRtcSafetyNumber(transcript);
     expect(first).toBe(second);
-    expect(first).toMatch(/^\d{4} \d{4}$/);\n    expect(first).toBe("3394 2819");
+    expect(first).toMatch(/^\d{4} \d{4}$/);
+    expect(first).toBe("3394 2819");
   });
 
   it("changes when either DTLS fingerprint changes", async () => {
