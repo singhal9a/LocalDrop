@@ -72,6 +72,10 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
                                     Column(Modifier.weight(1f)) {
                                         Text(peer.deviceName, style = MaterialTheme.typography.titleMedium)
                                         Text(if (peer.approved) "Approved" else "Waiting for approval")
+                                        peer.safetyNumber?.let { number ->
+                                            Text("Compare safety number", style = MaterialTheme.typography.labelMedium)
+                                            Text(number, style = MaterialTheme.typography.headlineSmall)
+                                        }
                                     }
                                     if (!peer.approved) {
                                         Button(onClick = { LocalDropServer.approve(peer.peerId) }) { Text("Approve") }
