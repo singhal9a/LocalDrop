@@ -43,5 +43,5 @@ dependencies {
     implementation("io.ktor:ktor-server-cors:$ktorVersion")
     // Prefixed package avoids collisions with other org.webrtc consumers.
     implementation("io.github.webrtc-sdk:android-prefixed:150.7871.10")
-    debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation(kotlin("test"))\n    debugImplementation("androidx.compose.ui:ui-tooling")
 }
