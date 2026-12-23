@@ -61,11 +61,10 @@ export async function deriveWebRtcSafetyNumber(
     answerFingerprint,
   ].join("\n");
 
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(canonicalTranscript),
-  );
-  const value = new DataView(digest).getBigUint64(0, false) % 100_000_000n;
+  // SubtleCrypto is unavailable on non-secure LAN HTTP origins.
+  const digest = sha256(new TextEncoder().encode(canonicalTranscript));
+  const value = new DataView(digest.buffer, digest.byteOffset, digest.byteLength)
+    .getBigUint64(0, false) % 100_000_000n;
 
   return value.toString().padStart(8, "0").replace(/(\d{4})(\d{4})/, "$1 $2");
 }
