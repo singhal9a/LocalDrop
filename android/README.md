@@ -1,6 +1,6 @@
 # Android app
 
-The Android LAN-host milestone is now scaffolded.
+The Android LAN-host milestone is scaffolded but not yet build- or device-verified.
 
 ## Requirements
 
@@ -10,7 +10,7 @@ The Android LAN-host milestone is now scaffolded.
 
 Open the `android/` directory in Android Studio and run the `app` configuration.
 
-## Current functionality
+## Current scaffold
 
 - Starts a foreground service hosting a Ktor CIO server on port `8765`.
 - Creates a 10-minute session with a session ID and six-digit pairing code.
@@ -20,13 +20,13 @@ Open the `android/` directory in Android Studio and run the `app` configuration.
 
 ## Development limitations
 
-This is a development-only pairing scaffold. The first LAN endpoint currently uses HTTP and permissive CORS to enable local browser integration. Pairing codes and metadata are therefore not protected against a hostile LAN observer or malicious web origin. Use only on a trusted private network, do not use it for confidential files, and do not expose port 8765 to the public internet.
+The pairing endpoint currently uses HTTP and permissive CORS to enable local browser integration. Pairing codes and metadata are therefore not protected against a hostile LAN observer or malicious web origin. Use only on a trusted private network, do not use it for confidential files, and do not expose port 8765 to the public internet.
 
-File upload/download endpoints are intentionally absent. Before file bytes or bearer credentials are sent, implement authenticated encryption with a browser-compatible trust/bootstrap flow, origin restrictions, robust authorization, and tests. A SHA-256 digest alone is not authentication.
+File upload/download endpoints are intentionally absent. The browser's selected files remain local and sending is disabled. See [the security design](../docs/security-design.md) for the transport decision and release gates.
 
-## Planned next steps
+## Next steps
 
-1. Establish authenticated encrypted browser-to-Android transport and a safe certificate/trust bootstrap.
-2. Add approved-peer capabilities, transfer approval, bounded streaming, quotas, temporary files, and SHA-256 verification.
-3. Add browser download and transfer event progress.
+1. Prototype TLS certificate fingerprint verification in Chrome/Chromium and Firefox, and evaluate WebRTC DataChannels as the fallback.
+2. Add origin protections and peer-scoped capabilities after choosing the transport.
+3. Add receiver-approved, bounded file streaming, progress, temporary files, and SHA-256 verification.
 4. Add NSD discovery and Android-to-Android peer mode.
