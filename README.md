@@ -20,8 +20,9 @@ Early development. The repository includes an Android LAN pairing-host scaffold 
 ## Repository layout
 
 - `docs/architecture.md` — architecture and platform constraints.
-- `docs/protocol.md` — implemented development pairing API and security gates.
+- `docs/protocol.md` — implemented development pairing API and proposed WebRTC protocol.
 - `docs/security-design.md` — threat model, transport decision, and release gates.
+- `docs/adr/0001-webrtc-safety-number.md` — WebRTC transport decision record.
 - `web/` — browser client (React + TypeScript + Vite).
 - `android/` — Android application (Kotlin).
 
@@ -45,23 +46,23 @@ Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. 
 
 ## Current milestone limitations
 
-The pairing server uses development HTTP and permissive CORS. It is not safe for confidential transfers or untrusted networks. No file-byte endpoints exist, and the browser intentionally does not upload files. Authenticated transport, browser identity verification, origin restrictions, peer capabilities, per-transfer receiver approval, bounded streaming, and integrity verification are required before file transfer is enabled.
+The pairing server uses development HTTP and permissive CORS. It is not safe for confidential transfers or untrusted networks. No SDP/ICE signaling or file-byte endpoints exist, and the browser intentionally does not upload files. The next prototype is WebRTC DataChannel with a manually compared safety number derived from both DTLS fingerprints. Peer capabilities, per-transfer receiver approval, bounded streaming, and integrity verification remain required before file transfer is enabled.
 
 ## Security principles
 
 - Never transmit file bytes to a third-party service.
-- Authenticate the peer/host before sending credentials or files.
+- Authenticate the negotiated peer identities before sending files.
 - Require receiver approval before accepting incoming files.
-- Use authenticated encryption; a checksum is not authentication.
+- Use DTLS-protected WebRTC DataChannels; a checksum is not authentication.
 - Stream files in bounded chunks; avoid loading entire files into memory.
 - Verify SHA-256 after transfer and reject unsafe filenames.
 - Close sessions and revoke capabilities when they expire.
 
 ## Roadmap
 
-1. Validate an authenticated browser-to-Android transport and identity-verification UX.
+1. Validate Android/browser WebRTC connectivity and safety-number comparison on LAN.
 2. Add approved-peer capabilities, receiver-approved file streaming, progress, and SHA-256 verification.
 3. Add Android-to-Android discovery and transfer over LAN.
 4. Add browser-hosted sessions and Wi-Fi Direct / hotspot fallback, then interoperability testing.
 
-See [architecture](docs/architecture.md), [protocol](docs/protocol.md), and [security design](docs/security-design.md).
+See [architecture](docs/architecture.md), [protocol](docs/protocol.md), [security design](docs/security-design.md), and [ADR 0001](docs/adr/0001-webrtc-safety-number.md).
