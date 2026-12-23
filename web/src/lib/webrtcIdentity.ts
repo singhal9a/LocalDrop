@@ -65,7 +65,7 @@ export async function deriveWebRtcSafetyNumber(
     "SHA-256",
     new TextEncoder().encode(canonicalTranscript),
   );
-  const value = new DataView(digest).getUint32(0, false) % 100_000_000;
+  const value = new DataView(digest).getBigUint64(0, false) % 100_000_000n;
 
   return value.toString().padStart(8, "0").replace(/(\d{4})(\d{4})/, "$1 $2");
 }
