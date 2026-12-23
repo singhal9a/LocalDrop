@@ -121,6 +121,9 @@ object LocalDropServer {
                     }
                     val request = runCatching { call.receive<WebRtcOfferRequest>() }.getOrNull()
                     if (request == null || request.peerId != request.initiatorPeerId ||
+                        request.peerId.length !in 8..80 ||
+                        !request.sessionNonce.matches(Regex("^[0-9a-fA-F]{32,}$")) ||
+                        request.sessionNonce.length % 2 != 0 ||
                         request.responderPeerId != sessionId || request.offerSdp.length !in 100..100_000) {
                         call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_WEBRTC_OFFER"))
                         return@post
@@ -130,18 +133,22 @@ object LocalDropServer {
                         call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PEER_NOT_APPROVED"))
                         return@post
                     }
+                    var createdPeer: WebRtcHostPeer? = null
                     try {
                         val context = appContext ?: error("Host context unavailable.")
-                        val (hostPeer, answerSdp) = WebRtcHostPeer.answer(context, request.offerSdp)
+                        val result = WebRtcHostPeer.answer(context, request.offerSdp)
+                        createdPeer = result.first
+                        val answerSdp = result.second
                         val safetyNumber = WebRtcIdentity.deriveSafetyNumber(
                             request.sessionNonce, request.initiatorPeerId, request.responderPeerId,
                             request.offerSdp, answerSdp
                         )
-                        webRtcPeers.put(request.peerId, hostPeer)?.close()
+                        webRtcPeers.put(request.peerId, createdPeer)?.close()
                         peers[request.peerId] = peer.copy(safetyNumber = safetyNumber)
                         publish()
                         call.respond(WebRtcAnswerResponse(answerSdp, safetyNumber))
                     } catch (error: Throwable) {
+                        createdPeer?.close()
                         call.respond(HttpStatusCode.BadRequest, mapOf("error" to "WEBRTC_NEGOTIATION_FAILED"))
                     }
                 }
