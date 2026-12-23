@@ -20,7 +20,7 @@ class LocalDropService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startForeground(41, notification())
-        LocalDropServer.start()
+        LocalDropServer.start(this)
         return START_STICKY
     }
 
