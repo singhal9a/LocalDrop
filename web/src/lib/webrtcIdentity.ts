@@ -39,8 +39,13 @@ export async function deriveWebRtcSafetyNumber(
   if (!/^[0-9a-f]{32,}$/i.test(sessionNonce) || sessionNonce.length % 2 !== 0) {
     throw new Error("Session nonce must be at least 128 bits of hex randomness.");
   }
-  if (!initiatorPeerId || !responderPeerId || initiatorPeerId === responderPeerId) {
-    throw new Error("Distinct initiator and responder peer IDs are required.");
+  const peerIdPattern = /^[a-zA-Z0-9_-]{8,128}$/;
+  if (
+    !peerIdPattern.test(initiatorPeerId) ||
+    !peerIdPattern.test(responderPeerId) ||
+    initiatorPeerId === responderPeerId
+  ) {
+    throw new Error("Distinct peer IDs must be 8–128 URL-safe characters.");
   }
 
   const offerFingerprint = extractSingleFingerprint(offerSdp, "offer");
