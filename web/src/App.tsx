@@ -3,6 +3,18 @@ import { useMemo, useState } from "react";
 type Transfer = { name: string; size: number };
 const formatBytes = (n:number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : n < 1073741824 ? `${(n/1048576).toFixed(1)} MB` : `${(n/1073741824).toFixed(2)} GB`;
 
+function browserPeerId() {
+  const key = "localdrop-peer-id";
+  let id = sessionStorage.getItem(key);
+  if (!id) {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    id = Array.from(bytes, value => value.toString(16).padStart(2,"0")).join("");
+    sessionStorage.setItem(key,id);
+  }
+  return id;
+}
+
 export default function App() {
   const [host,setHost]=useState("http://192.168.1.10:8765");
   const [sessionId,setSessionId]=useState("");
@@ -17,15 +29,15 @@ export default function App() {
     const base=host.trim().replace(/\/$/,"");
     if(!/^https?:\/\//i.test(base)||!sessionId.trim()||!code.trim()){setMessage("Enter the host address, session ID, and pairing code shown on Android.");return;}
     try{
-      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(sessionId.trim())}/pair`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pairingCode:code.trim(),deviceName:"Browser device"})});
+      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(sessionId.trim())}/pair`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({peerId:browserPeerId(),pairingCode:code.trim(),deviceName:"Browser device"})});
       if(!response.ok)throw new Error(`Pairing request failed (${response.status}).`);
       const result=await response.json() as {status?:string};
       setPaired(result.status==="approved");
-      setMessage(result.status==="approved"?"Paired. The Android host approved this browser.":"Pairing request sent. Approve this browser on Android; reconnect after approval.");
-    }catch(error){setMessage(error instanceof Error?error.message:"Could not reach the Android host.");}
+      setMessage(result.status==="approved"?"Paired. The Android host approved this browser.":"Pairing request sent. Approve this browser on Android, then request pairing again.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Could not reach the Android host. Check that both devices are on the same Wi-Fi.");}
   }
   function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);}
-  function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Transfer is not enabled until the authenticated Android transfer endpoint is implemented.");}
+  function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Sending remains disabled until authenticated encryption and the transfer endpoint are implemented.");}
 
   return <main className="shell">
     <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><span className="brand-mark">L</span> LocalDrop</a><span className="privacy"><i/> No cloud relay</span></header>
