@@ -96,8 +96,6 @@ export class VerifiedLocalDropChannel {
 }
 
 export type LocalDropOffer = {
-  peerConnection: RTCPeerConnection;
-  dataChannel: RTCDataChannel;
   sessionNonce: string;
   initiatorPeerId: string;
   responderPeerId: string;
@@ -123,23 +121,26 @@ export async function createLocalDropOffer(
     if (!offerSdp) throw new Error("Browser did not produce an SDP offer.");
 
     return {
-      peerConnection,
-      dataChannel,
       sessionNonce,
       initiatorPeerId,
       responderPeerId,
       offerSdp,
       async acceptAnswer(answerSdp: string) {
-        await peerConnection.setRemoteDescription({ type: "answer", sdp: answerSdp });
-        const transcript: WebRtcIdentityTranscript = {
-          sessionNonce,
-          initiatorPeerId,
-          responderPeerId,
-          offerSdp,
-          answerSdp,
-        };
-        const safetyNumber = await deriveWebRtcSafetyNumber(transcript);
-        return new VerifiedLocalDropChannel(dataChannel, safetyNumber, () => peerConnection.close());
+        try {
+          await peerConnection.setRemoteDescription({ type: "answer", sdp: answerSdp });
+          const transcript: WebRtcIdentityTranscript = {
+            sessionNonce,
+            initiatorPeerId,
+            responderPeerId,
+            offerSdp,
+            answerSdp,
+          };
+          const safetyNumber = await deriveWebRtcSafetyNumber(transcript);
+          return new VerifiedLocalDropChannel(dataChannel, safetyNumber, () => peerConnection.close());
+        } catch (error) {
+          peerConnection.close();
+          throw error;
+        }
       },
       close() {
         peerConnection.close();
@@ -152,7 +153,6 @@ export async function createLocalDropOffer(
 }
 
 export type LocalDropAnswer = {
-  peerConnection: RTCPeerConnection;
   dataChannel: Promise<VerifiedLocalDropChannel>;
   answerSdp: string;
   safetyNumber: string;
@@ -201,7 +201,6 @@ export async function acceptLocalDropOffer(
     );
 
     return {
-      peerConnection,
       dataChannel,
       answerSdp,
       safetyNumber,
