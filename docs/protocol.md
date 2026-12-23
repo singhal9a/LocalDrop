@@ -67,7 +67,7 @@ responder peer ID
 answer SHA-256 fingerprint
 ```
 
-The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` implement transcript derivation and a LAN-only offer/answer prototype. The returned data-channel wrapper blocks application sends and message delivery until the user confirms the peer's displayed safety number. Android transcript derivation is implemented in `android/app/src/main/java/app/localdrop/WebRtcIdentity.kt`; the app does not yet create native peer connections or expose signaling routes. The Android build pins `io.github.webrtc-sdk:android-prefixed:150.7871.10` to avoid `org.webrtc` package collisions. Dependency compatibility, native API integration, and browser/Android transcript parity still require build and device tests. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
+The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` implement LAN-only offer/answer negotiation and gate browser application sends/message delivery until the user confirms the displayed safety number. The React UI now posts its gathered SDP offer to `POST /api/v1/session/{sessionId}/webrtc/offer` after Android peer approval. Android creates an answer using the prefixed `io.github.webrtc-sdk:android-prefixed:150.7871.10` library, gathers LAN ICE candidates, derives the same safety number in `WebRtcIdentity.kt`, and displays it beside the approved peer in the Android UI. No STUN/TURN servers are configured. The native DataChannel is currently observed but does not process application messages; no file transfer is implemented. The browser UI and Android native peer-connection path have not yet been built or exercised together on physical devices. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
 
 Both devices display the number. Users must compare all digits. A mismatch, rejection, or timeout closes the peer connection. Only after both sides confirm may application data flow. This manual comparison authenticates the negotiated DTLS identities against a signaling intermediary; it is not a password or bearer token.
 
@@ -82,8 +82,8 @@ Both devices display the number. Users must compare all digits. A mismatch, reje
 
 ## Security requirements before file transfer
 
-- [ ] Maintained Android WebRTC implementation selected and reviewed.
-- [ ] Browser and Android connect using LAN ICE candidates without public STUN/TURN.
+- [x] Android WebRTC implementation selected and initial LAN answerer scaffold added (runtime compatibility still unverified).
+- [ ] Browser and Android connect reliably using LAN ICE candidates without public STUN/TURN on supported devices and browsers.
 - [ ] Both implementations derive identical safety numbers from the same transcript.
 - [ ] Tampered SDP / MITM test produces different safety numbers and blocks the channel.
 - [ ] Origin validation and CSRF protections on local signaling.
