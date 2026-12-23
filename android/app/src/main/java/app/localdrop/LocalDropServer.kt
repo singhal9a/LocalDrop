@@ -137,13 +137,14 @@ object LocalDropServer {
                     try {
                         val context = appContext ?: error("Host context unavailable.")
                         val result = WebRtcHostPeer.answer(context, request.offerSdp)
-                        createdPeer = result.first
+                        val hostPeer = result.first
+                        createdPeer = hostPeer
                         val answerSdp = result.second
                         val safetyNumber = WebRtcIdentity.deriveSafetyNumber(
                             request.sessionNonce, request.initiatorPeerId, request.responderPeerId,
                             request.offerSdp, answerSdp
                         )
-                        webRtcPeers.put(request.peerId, createdPeer)?.close()
+                        webRtcPeers.put(request.peerId, hostPeer)?.close()
                         peers[request.peerId] = peer.copy(safetyNumber = safetyNumber)
                         publish()
                         call.respond(WebRtcAnswerResponse(answerSdp, safetyNumber))
