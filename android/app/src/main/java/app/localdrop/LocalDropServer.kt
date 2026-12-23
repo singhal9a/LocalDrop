@@ -78,7 +78,7 @@ object LocalDropServer {
                         call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_UNAVAILABLE"))
                         return@post
                     }
-                    val remote = call.request.local.remoteHost
+                    val remote = call.request.origin.remoteHost
                     val count = attempts.merge(remote, 1) { old, one -> old + one } ?: 1
                     if (count > 8) {
                         call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "PAIR_RATE_LIMIT"))
