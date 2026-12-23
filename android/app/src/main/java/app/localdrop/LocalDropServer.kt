@@ -1,5 +1,6 @@
 package app.localdrop
 
+import android.content.Context
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.cio.*
@@ -23,7 +24,13 @@ import java.util.concurrent.ConcurrentHashMap
 data class PeerRequest(val peerId: String, val deviceName: String, val pairingCode: String)
 
 @Serializable
-data class PeerState(val peerId: String, val deviceName: String, val approved: Boolean)
+data class PeerState(val peerId: String, val deviceName: String, val approved: Boolean, val safetyNumber: String? = null)
+
+@Serializable
+data class WebRtcOfferRequest(val peerId: String, val sessionNonce: String, val initiatorPeerId: String, val responderPeerId: String, val offerSdp: String)
+
+@Serializable
+data class WebRtcAnswerResponse(val answerSdp: String, val safetyNumber: String)
 
 @Serializable
 data class HostSnapshot(
@@ -44,12 +51,15 @@ object LocalDropServer {
     private var expiresAt: Long = 0
     private val peers = ConcurrentHashMap<String, PeerState>()
     private val attempts = ConcurrentHashMap<String, Int>()
+    private val webRtcPeers = ConcurrentHashMap<String, WebRtcHostPeer>()
+    private var appContext: Context? = null
     private val mutableSnapshot = MutableStateFlow<HostSnapshot?>(null)
     val snapshot: StateFlow<HostSnapshot?> = mutableSnapshot
 
     @Synchronized
-    fun start() {
+    fun start(context: Context) {
         if (engine != null) return
+        appContext = context.applicationContext
         sessionId = UUID.randomUUID().toString()
         pairingCode = "%06d".format(random.nextInt(1_000_000))
         expiresAt = System.currentTimeMillis() + SESSION_TTL_MS
@@ -104,6 +114,37 @@ object LocalDropServer {
                     publish()
                     call.respond(mapOf("status" to if (peer.approved) "approved" else "pending", "peerId" to peer.peerId))
                 }
+                post("/api/v1/session/{id}/webrtc/offer") {
+                    if (expired() || call.parameters["id"] != sessionId) {
+                        call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_UNAVAILABLE"))
+                        return@post
+                    }
+                    val request = runCatching { call.receive<WebRtcOfferRequest>() }.getOrNull()
+                    if (request == null || request.peerId != request.initiatorPeerId ||
+                        request.responderPeerId != sessionId || request.offerSdp.length !in 100..100_000) {
+                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_WEBRTC_OFFER"))
+                        return@post
+                    }
+                    val peer = peers[request.peerId]
+                    if (peer?.approved != true) {
+                        call.respond(HttpStatusCode.Forbidden, mapOf("error" to "PEER_NOT_APPROVED"))
+                        return@post
+                    }
+                    try {
+                        val context = appContext ?: error("Host context unavailable.")
+                        val (hostPeer, answerSdp) = WebRtcHostPeer.answer(context, request.offerSdp)
+                        val safetyNumber = WebRtcIdentity.deriveSafetyNumber(
+                            request.sessionNonce, request.initiatorPeerId, request.responderPeerId,
+                            request.offerSdp, answerSdp
+                        )
+                        webRtcPeers.put(request.peerId, hostPeer)?.close()
+                        peers[request.peerId] = peer.copy(safetyNumber = safetyNumber)
+                        publish()
+                        call.respond(WebRtcAnswerResponse(answerSdp, safetyNumber))
+                    } catch (error: Throwable) {
+                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "WEBRTC_NEGOTIATION_FAILED"))
+                    }
+                }
             }
         }.start(wait = false)
     }
@@ -115,6 +156,9 @@ object LocalDropServer {
         mutableSnapshot.value = null
         peers.clear()
         attempts.clear()
+        webRtcPeers.values.forEach { it.close() }
+        webRtcPeers.clear()
+        appContext = null
     }
 
     fun localAddress(): String = runCatching {
