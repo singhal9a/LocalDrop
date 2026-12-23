@@ -58,10 +58,10 @@ export class VerifiedLocalDropChannel {
    * A mismatch closes the channel and must abort the session.
    */
   confirmPeerSafetyNumber(numberShownOnOtherDevice: string): void {
-    const entered = numberShownOnOtherDevice.replace(/\\s/g, "");
-    const expected = this.safetyNumber.replace(/\\s/g, "");
+    const entered = numberShownOnOtherDevice.replace(/\s/g, "");
+    const expected = this.safetyNumber.replace(/\s/g, "");
 
-    if (!/^\\d{8}$/.test(entered) || entered !== expected) {
+    if (!/^\d{8}$/.test(entered) || entered !== expected) {
       this.onIdentityFailure();
       throw new Error("Safety number mismatch. The peer connection was closed.");
     }
