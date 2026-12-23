@@ -97,27 +97,12 @@ object LocalDropServer {
                     val previous = peers[request.peerId]
                     val peer = previous ?: PeerState(
                         peerId = request.peerId,
-                        deviceName = request.deviceName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80),
+                        deviceName = request.deviceName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80).ifBlank { "Nearby browser" },
                         approved = false
                     )
                     peers[request.peerId] = peer
                     publish()
                     call.respond(mapOf("status" to if (peer.approved) "approved" else "pending", "peerId" to peer.peerId))
-                }
-                post("/api/v1/session/{id}/peers/{peerId}/approve") {
-                    if (call.parameters["id"] != sessionId || expired()) {
-                        call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_UNAVAILABLE"))
-                        return@post
-                    }
-                    val id = call.parameters["peerId"] ?: ""
-                    val peer = peers[id]
-                    if (peer == null) {
-                        call.respond(HttpStatusCode.NotFound, mapOf("error" to "PEER_NOT_FOUND"))
-                    } else {
-                        peers[id] = peer.copy(approved = true)
-                        publish()
-                        call.respond(mapOf("status" to "approved", "peerId" to id))
-                    }
                 }
             }
         }.start(wait = false)
@@ -137,9 +122,10 @@ object LocalDropServer {
             .filter { it.isUp && !it.isLoopback }
             .flatMap { it.inetAddresses.toList() }
             .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress && it.hostAddress.startsWith("192.168.") ||
-                !it.isLoopbackAddress && it.hostAddress.startsWith("10.") ||
-                !it.isLoopbackAddress && it.hostAddress.startsWith("172.") }
+            .firstOrNull { address ->
+                !address.isLoopbackAddress && (address.hostAddress.startsWith("192.168.") ||
+                    address.hostAddress.startsWith("10.") || address.hostAddress.startsWith("172."))
+            }
             ?.hostAddress ?: "Find your phone's Wi-Fi IP"
     }.getOrDefault("Find your phone's Wi-Fi IP")
 
