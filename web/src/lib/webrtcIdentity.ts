@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha256";
+
 /**
  * Derives the human-verifiable safety number for a WebRTC offer/answer pair.
  *
