@@ -76,13 +76,21 @@ export class VerifiedLocalDropChannel {
     if (this.channel.readyState !== "open") {
       throw new Error("The peer data channel is not open.");
     }
-    if (typeof data === "string" || data instanceof Blob || data instanceof ArrayBuffer) {
+    if (typeof data === "string") {
       this.channel.send(data);
-    } else {
-      const copy = new Uint8Array(data.byteLength);
-      copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-      this.channel.send(copy.buffer);
+      return;
     }
+    if (data instanceof Blob) {
+      this.channel.send(data);
+      return;
+    }
+    if (data instanceof ArrayBuffer) {
+      this.channel.send(data);
+      return;
+    }
+    const copy = new Uint8Array(data.byteLength);
+    copy.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+    this.channel.send(copy.buffer);
   }
 
   onMessage(handler: (data: string | ArrayBuffer) => void): () => void {
