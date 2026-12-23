@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { createLocalDropOffer, type VerifiedLocalDropChannel } from "./lib/webrtcPeer";
 
 type Transfer = { name: string; size: number };
 const formatBytes = (n:number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : n < 1073741824 ? `${(n/1048576).toFixed(1)} MB` : `${(n/1073741824).toFixed(2)} GB`;
@@ -22,6 +23,10 @@ export default function App() {
   const [paired,setPaired]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
   const [transfers,setTransfers]=useState<Transfer[]>([]);
+  const [safetyNumber,setSafetyNumber]=useState("");
+  const [peerNumber,setPeerNumber]=useState("");
+  const [identityVerified,setIdentityVerified]=useState(false);
+  const channelRef=useRef<VerifiedLocalDropChannel|null>(null);
   const [message,setMessage]=useState("Connect to an Android LocalDrop host on the same Wi-Fi network.");
   const totalBytes=useMemo(()=>files.reduce((sum,file)=>sum+file.size,0),[files]);
 
@@ -36,6 +41,38 @@ export default function App() {
       setMessage(result.status==="approved"?"Paired. The Android host approved this browser.":"Pairing request sent. Approve this browser on Android, then request pairing again.");
     }catch(error){setMessage(error instanceof Error?error.message:"Could not reach the Android host. Check that both devices are on the same Wi-Fi.");}
   }
+
+  async function establishSecureChannel(){
+    const base=host.trim().replace(/\/$/,"");
+    const peerId=browserPeerId();
+    let offer: Awaited<ReturnType<typeof createLocalDropOffer>>|undefined;
+    try{
+      setMessage("Negotiating a direct LAN WebRTC connection…");
+      offer=await createLocalDropOffer(peerId,sessionId.trim());
+      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(sessionId.trim())}/webrtc/offer`,{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({peerId,sessionNonce:offer.sessionNonce,initiatorPeerId:offer.initiatorPeerId,responderPeerId:offer.responderPeerId,offerSdp:offer.offerSdp})
+      });
+      if(!response.ok)throw new Error(`WebRTC signaling failed (${response.status}).`);
+      const result=await response.json() as {answerSdp:string;safetyNumber:string};
+      const channel=await offer.acceptAnswer(result.answerSdp);
+      channelRef.current=channel;
+      setSafetyNumber(channel.safetyNumber);
+      setIdentityVerified(false);
+      setMessage("Connection negotiated. Compare the full safety number on both devices before confirming.");
+    }catch(error){
+      offer?.close();
+      setMessage(error instanceof Error?error.message:"Could not establish a direct connection.");
+    }
+  }
+  function confirmIdentity(){
+    try{
+      if(!channelRef.current)throw new Error("No negotiated peer connection.");
+      channelRef.current.confirmPeerSafetyNumber(peerNumber);
+      setIdentityVerified(true);
+      setMessage("Safety number matched. Identity comparison complete; file transfer is still disabled in this prototype.");
+    }catch(error){setMessage(error instanceof Error?error.message:"Safety number comparison failed.");}
+  }
   function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);}
   function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Sending remains disabled until authenticated encryption and the transfer endpoint are implemented.");}
 
@@ -48,11 +85,14 @@ export default function App() {
       <label>Pairing code<input value={code} onChange={e=>setCode(e.target.value)} placeholder="Code shown on the host" inputMode="numeric" autoComplete="one-time-code"/></label>
       <button className="primary" onClick={pair}>Request pairing <span>→</span></button><p className="notice" role="status">{message}</p>
     </section>
-    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">02 / TRANSFER</p><h2>Choose files to send</h2></div><span className="muted">Preview</span></div>
+    {paired&&<section className="panel"><div className="panel-heading"><div><p className="eyebrow">02 / VERIFY</p><h2>Authenticate this device</h2></div><span className={identityVerified?"status online":"status"}>{identityVerified?"Verified":"Not verified"}</span></div>
+      {!safetyNumber?<button className="primary" onClick={establishSecureChannel}>Establish direct connection <span>→</span></button>:<><p className="notice">Compare this number with the Android host. Do not continue if any digit differs.</p><p className="safety-number">{safetyNumber}</p><label>Enter the number shown on Android<input value={peerNumber} onChange={e=>setPeerNumber(e.target.value)} placeholder="0000 0000" inputMode="numeric" autoComplete="off"/></label><button className="primary" onClick={confirmIdentity} disabled={identityVerified}>Confirm matching number</button></>}
+    </section>}
+    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / TRANSFER</p><h2>Choose files to send</h2></div><span className="muted">Preview</span></div>
       <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Files stay in this browser until you choose to send.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
       {files.length>0&&<div className="file-summary"><strong>{files.length} file(s) selected</strong><span>{formatBytes(totalBytes)}</span></div>}
       {transfers.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · ready</small></div>)}
-      <button className="secondary" disabled={!paired||files.length===0} onClick={prepareFiles}>Prepare selected files</button>{!paired&&<p className="footnote">Pairing and host approval are required before sending.</p>}
+      <button className="secondary" disabled={!identityVerified||files.length===0} onClick={prepareFiles}>Prepare selected files</button>{!paired&&<p className="footnote">Pairing, host approval, and safety-number comparison are required. File transfer is not enabled yet.</p>}
     </section>
     <footer><span>LocalDrop · Early preview</span><span>Direct device-to-device transfer</span></footer>
   </main>;
