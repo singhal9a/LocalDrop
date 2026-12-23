@@ -6,7 +6,7 @@ LocalDrop is an open-source project for transferring files between Android devic
 
 ## Project status
 
-Early development. The repository currently contains the product architecture, protocol contract, and browser client foundation. Android transport implementation and device testing are the next milestones.
+Early development. The repository now includes an Android LAN pairing host scaffold and a browser pairing UI. File transfer is not implemented yet; see the security limitations below.
 
 ## Goals
 
@@ -40,7 +40,11 @@ The browser client is an early UI/protocol scaffold. It expects an Android-hoste
 
 ### Android
 
-Open the `android/` directory in a current Android Studio release after the Gradle project is added. Android LAN server, discovery, and platform-specific hotspot support are staged milestones.
+Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. Run the `app` configuration on a physical Android device. The current build starts a foreground Ktor server on port 8765 and supports temporary sessions, pairing requests, and manual peer approval.
+
+## Current milestone limitations
+
+The current pairing server uses development HTTP and permissive CORS for browser testing. It is not safe for confidential transfers or untrusted networks. No file-byte endpoints exist yet, and the browser intentionally does not upload files. Authenticated encryption, browser trust bootstrap, peer capabilities, transfer approval, streaming, and integrity verification must be completed before file transfer is enabled.
 
 ## Security principles
 
