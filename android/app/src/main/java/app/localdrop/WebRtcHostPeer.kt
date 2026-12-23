@@ -9,7 +9,7 @@ import livekit.org.webrtc.PeerConnection
 import livekit.org.webrtc.PeerConnectionFactory
 import livekit.org.webrtc.SdpObserver
 import livekit.org.webrtc.SessionDescription
-import java.nio.ByteBuffer
+import kotlin.coroutines.resume
 
 /** LAN-only Android WebRTC answerer. No STUN/TURN servers are configured. */
 class WebRtcHostPeer private constructor(val peerConnection: PeerConnection) {
