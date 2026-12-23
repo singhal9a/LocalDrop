@@ -22,11 +22,12 @@ Open the `android/` directory in Android Studio and run the `app` configuration.
 
 The pairing endpoint currently uses HTTP and permissive CORS to enable local browser integration. Pairing codes and metadata are therefore not protected against a hostile LAN observer or malicious web origin. Use only on a trusted private network, do not use it for confidential files, and do not expose port 8765 to the public internet.
 
-File upload/download endpoints are intentionally absent. The browser's selected files remain local and sending is disabled. See [the security design](../docs/security-design.md) for the transport decision and release gates.
+File upload/download and WebRTC signaling endpoints are intentionally absent. The browser's selected files remain local and sending is disabled. See [the security design](../docs/security-design.md) and [ADR 0001](../docs/adr/0001-webrtc-safety-number.md) for the proposed WebRTC DataChannel transport and identity-verification requirements.
 
 ## Next steps
 
-1. Prototype TLS certificate fingerprint verification in Chrome/Chromium and Firefox, and evaluate WebRTC DataChannels as the fallback.
-2. Add origin protections and peer-scoped capabilities after choosing the transport.
-3. Add receiver-approved, bounded file streaming, progress, temporary files, and SHA-256 verification.
-4. Add NSD discovery and Android-to-Android peer mode.
+1. Select and review a maintained Android WebRTC library.
+2. Implement local SDP/ICE signaling and LAN-only ICE candidate exchange.
+3. Implement the same canonical DTLS fingerprint transcript and safety-number comparison on Android.
+4. Test browser-to-Android and Android-to-browser DataChannels on Chrome/Chromium and Firefox.
+5. Add peer-scoped authorization and receiver-approved, bounded file streaming only after identity verification passes.
