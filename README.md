@@ -6,7 +6,7 @@ LocalDrop is an open-source project for transferring files between Android devic
 
 ## Project status
 
-Early development. The repository now includes an Android LAN pairing host scaffold and a browser pairing UI. File transfer is not implemented yet; see the security limitations below.
+Early development. The repository includes an Android LAN pairing-host scaffold and a browser pairing UI. **File transfer is not implemented.** The current HTTP pairing scaffold is development-only and must not be used for confidential transfers or untrusted networks.
 
 ## Goals
 
@@ -20,9 +20,10 @@ Early development. The repository now includes an Android LAN pairing host scaff
 ## Repository layout
 
 - `docs/architecture.md` — architecture and platform constraints.
-- `docs/protocol.md` — initial LAN session and transfer protocol.
+- `docs/protocol.md` — implemented development pairing API and security gates.
+- `docs/security-design.md` — threat model, transport decision, and release gates.
 - `web/` — browser client (React + TypeScript + Vite).
-- `android/` — Android application (Kotlin; implementation to follow).
+- `android/` — Android application (Kotlin).
 
 ## Development
 
@@ -36,31 +37,31 @@ npm install
 npm run dev
 ```
 
-The browser client is an early UI/protocol scaffold. It expects an Android-hosted LocalDrop endpoint on the same LAN; the Android server is not implemented yet.
+The browser client is an early UI/protocol scaffold. It can request pairing with an Android host on the same LAN; it does not send file bytes.
 
 ### Android
 
-Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. Run the `app` configuration on a physical Android device. The current build starts a foreground Ktor server on port 8765 and supports temporary sessions, pairing requests, and manual peer approval.
+Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. The current scaffold starts a foreground Ktor server on port 8765 and supports temporary sessions, pairing requests, and manual peer approval. Device/browser interoperability and an Android build have not yet been verified.
 
 ## Current milestone limitations
 
-The current pairing server uses development HTTP and permissive CORS for browser testing. It is not safe for confidential transfers or untrusted networks. No file-byte endpoints exist yet, and the browser intentionally does not upload files. Authenticated encryption, browser trust bootstrap, peer capabilities, transfer approval, streaming, and integrity verification must be completed before file transfer is enabled.
+The pairing server uses development HTTP and permissive CORS. It is not safe for confidential transfers or untrusted networks. No file-byte endpoints exist, and the browser intentionally does not upload files. Authenticated transport, browser identity verification, origin restrictions, peer capabilities, per-transfer receiver approval, bounded streaming, and integrity verification are required before file transfer is enabled.
 
 ## Security principles
 
 - Never transmit file bytes to a third-party service.
-- Pair using a short-lived session code or QR code and a cryptographically random capability token.
+- Authenticate the peer/host before sending credentials or files.
 - Require receiver approval before accepting incoming files.
-- Use authenticated encrypted transport; do not treat a checksum as authentication.
+- Use authenticated encryption; a checksum is not authentication.
 - Stream files in bounded chunks; avoid loading entire files into memory.
-- Verify SHA-256 after transfer and reject path traversal / unsafe filenames.
-- Bind the local server to the intended network interface and close it when the session ends.
+- Verify SHA-256 after transfer and reject unsafe filenames.
+- Close sessions and revoke capabilities when they expire.
 
 ## Roadmap
 
-1. Android-hosted LAN server + browser upload/download, pairing, approval, progress, and SHA-256.
-2. Android-to-Android discovery and transfer over LAN.
-3. Browser-hosted sessions using WebRTC DataChannels (browsers cannot open arbitrary listening TCP/HTTP ports).
-4. Wi-Fi Direct / hotspot fallback and interoperability testing.
+1. Validate an authenticated browser-to-Android transport and identity-verification UX.
+2. Add approved-peer capabilities, receiver-approved file streaming, progress, and SHA-256 verification.
+3. Add Android-to-Android discovery and transfer over LAN.
+4. Add browser-hosted sessions and Wi-Fi Direct / hotspot fallback, then interoperability testing.
 
-See [architecture](docs/architecture.md) and [protocol](docs/protocol.md).
+See [architecture](docs/architecture.md), [protocol](docs/protocol.md), and [security design](docs/security-design.md).
