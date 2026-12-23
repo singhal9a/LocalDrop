@@ -67,7 +67,7 @@ responder peer ID
 answer SHA-256 fingerprint
 ```
 
-The web helper in `web/src/lib/webrtcIdentity.ts` implements this deterministic derivation. Android must implement the exact same byte encoding and formatting. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
+The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` implement transcript derivation and a LAN-only offer/answer prototype. The returned data-channel wrapper blocks application sends and message delivery until the user confirms the peer's displayed safety number. These helpers are not wired into the React UI or Android signaling server yet. Android must implement the exact same byte encoding and formatting. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
 
 Both devices display the number. Users must compare all digits. A mismatch, rejection, or timeout closes the peer connection. Only after both sides confirm may application data flow. This manual comparison authenticates the negotiated DTLS identities against a signaling intermediary; it is not a password or bearer token.
 
