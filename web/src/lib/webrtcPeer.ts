@@ -167,9 +167,38 @@ export async function acceptLocalDropOffer(
 ): Promise<LocalDropAnswer> {
   const peerConnection = createLanPeerConnection();
   let resolveChannel!: (channel: RTCDataChannel) => void;
-  const rawChannel = new Promise<RTCDataChannel>((resolve) => {
-    resolveChannel = resolve;
+  let rejectChannel!: (reason: Error) => void;
+  let channelSettled = false;
+  let channelTimeout: number | undefined;
+  const rawChannel = new Promise<RTCDataChannel>((resolve, reject) => {
+    resolveChannel = (channel) => {
+      if (channelSettled) {
+        channel.close();
+        return;
+      }
+      channelSettled = true;
+      if (channelTimeout !== undefined) window.clearTimeout(channelTimeout);
+      peerConnection.removeEventListener("connectionstatechange", onConnectionStateChange);
+      resolve(channel);
+    };
+    rejectChannel = (reason) => {
+      if (channelSettled) return;
+      channelSettled = true;
+      if (channelTimeout !== undefined) window.clearTimeout(channelTimeout);
+      peerConnection.removeEventListener("connectionstatechange", onConnectionStateChange);
+      reject(reason);
+    };
   });
+  const onConnectionStateChange = () => {
+    if (peerConnection.connectionState === "failed" || peerConnection.connectionState === "closed") {
+      rejectChannel(new Error("The peer connection closed before its DataChannel was created."));
+    }
+  };
+  peerConnection.addEventListener("connectionstatechange", onConnectionStateChange);
+  channelTimeout = window.setTimeout(() => {
+    rejectChannel(new Error("Timed out waiting for the peer DataChannel."));
+    peerConnection.close();
+  }, 30_000);
   peerConnection.addEventListener("datachannel", (event) => {
     const channelEvent = event as RTCDataChannelEvent;
     if (channelEvent.channel.label !== DATA_CHANNEL_LABEL) {
