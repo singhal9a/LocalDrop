@@ -6,8 +6,8 @@ This document distinguishes the implemented development pairing/signalling scaff
 
 - Android hosts HTTP on port `8765`.
 - `GET /api/v1/session` returns the session ID and expiry.
-- `POST /api/v1/session/{sessionId}/pair` submits a browser peer ID, display name, and six-digit pairing code.
-- The Android UI is the only implemented peer-approval surface. There is no remote approval endpoint.
+- `POST /api/v1/pair` accepts a browser peer ID, display name, and six-digit pairing code; the server returns the internal session ID to the browser automatically.
+- The Android UI is the peer-approval surface. The browser polls `GET /api/v1/session/{sessionId}/peer/{peerId}/status` and detects approval automatically; users do not submit the pairing code a second time.
 - After Android host approval, `POST /api/v1/session/{sessionId}/webrtc/offer` accepts a browser SDP offer, session nonce, and role-bound peer IDs. Android creates a WebRTC answer and returns the answer SDP and derived safety number.
 - The Android peer connection registers a DataChannel observer, but does not process application messages or file bytes. The browser gates its own application sends/message delivery until the user confirms the Android safety number.
 - Real Android/browser connectivity and matching safety-number behavior have not been validated together on physical devices. The current UI does not implement a mutual two-endpoint confirmation protocol.
@@ -26,7 +26,7 @@ The Android host creates a random session ID and six-digit display code. Session
 
 ### Request pairing
 
-`POST /api/v1/session/{sessionId}/pair`
+`POST /api/v1/pair`
 
 Request:
 
@@ -44,7 +44,7 @@ Response while awaiting host approval:
 { "status": "pending", "peerId": "random-browser-session-id" }
 ```
 
-A repeated request from the same browser peer ID returns `approved` after the host approves it.
+The browser receives the session ID in the response and polls the peer-status endpoint. It moves to the connected/approved UI automatically after the host approves the request.
 
 ## DataChannel file-transfer protocol (proposed; not implemented)
 
