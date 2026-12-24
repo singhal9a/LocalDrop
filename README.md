@@ -2,31 +2,38 @@
 
 **Private, direct device-to-device file transfer over your local network.**
 
-LocalDrop is an open-source project for transferring files between Android devices and desktop browsers without uploading files to a cloud service.
+LocalDrop is designed for Android-to-Android and Android-to-Windows/Linux-browser transfers in both directions. The computer side requires only a modern browser; no desktop application or extension is part of the agreed product.
 
 ## Project status
 
-Early development. The repository includes an Android LAN pairing-host scaffold and a browser pairing UI. **File transfer is not implemented.** The current HTTP pairing scaffold is development-only and must not be used for confidential transfers or untrusted networks.
+**Early prototype — not a usable file-transfer release.** The current branch contains an Android LAN session host, browser pairing UI, a local WebRTC offer/answer signalling path, and cross-platform safety-number derivation scaffolding. Physical Android/browser interoperability and the safety-number comparison have not yet been validated together on real devices. **File sending and receiving are not implemented. Android-to-Android transfer is not implemented.**
 
-## Goals
+The current pairing/signalling endpoint uses unencrypted HTTP and permissive CORS. Do not use it for confidential transfers or on untrusted networks. Keep this PR in draft until the release gates are met.
 
-- Android ↔ Android transfers.
-- Android ↔ Windows/Linux browser transfers in both directions.
-- Prefer an existing Wi-Fi LAN; provide a Wi-Fi Direct / hotspot fallback where platform APIs permit.
-- Either device can initiate a session.
-- No cloud file relay, account requirement, analytics SDK, or remote file storage.
-- Explicit receiver approval, short-lived pairing, integrity checks, and visible transfer progress.
+## Agreed product requirements
+
+The canonical acceptance criteria are in [Product requirements](docs/product-requirements.md). They cover:
+
+- Android ↔ Android transfers, with either Android device able to host.
+- Android ↔ Windows/Linux browser transfers in both directions, with no desktop installation.
+- Existing Wi-Fi/LAN first; Android hotspot / Wi-Fi Direct fallback only where the device and OS support it.
+- QR pairing, nearby discovery where available, and manual address/code fallback.
+- Explicit peer approval and per-transfer receiver approval.
+- Direct WebRTC DataChannel file transport, manually compared DTLS safety number, bounded streaming, progress, cancellation, retry/resume, and SHA-256 integrity verification.
+- No cloud file relay, external signalling/STUN/TURN dependency, account, analytics SDK, or remote file storage.
+- A Send / Receive-first UI benchmarked against the usability patterns of ShareMe, without copying its network implementation.
 
 ## Repository layout
 
-- `docs/architecture.md` — architecture and platform constraints.
-- `docs/protocol.md` — implemented development pairing API and proposed WebRTC protocol.
-- `docs/security-design.md` — threat model, transport decision, and release gates.
+- `docs/product-requirements.md` — canonical product scope, UI acceptance criteria, ShareMe benchmark, milestones, and release gates.
+- `docs/architecture.md` — platform architecture and platform constraints.
+- `docs/protocol.md` — current development pairing/signalling API and proposed transfer protocol.
+- `docs/security-design.md` — threat model, transport decision, and security release gates.
 - `docs/adr/0001-webrtc-safety-number.md` — WebRTC transport decision record.
 - `web/` — browser client (React + TypeScript + Vite).
-- `android/` — Android application (Kotlin).
+- `android/` — Android application (Kotlin + Jetpack Compose).
 
-## Development
+## Current prototype
 
 ### Browser
 
@@ -38,31 +45,37 @@ npm install
 npm run dev
 ```
 
-The browser client is an early UI/protocol scaffold. It can request pairing with an Android host on the same LAN; it does not send file bytes.
+The browser can request pairing with an Android host and submit a WebRTC offer after host approval. It can display and compare the derived safety number. The current UI's file picker is only a local selection preview; no file bytes are sent or received.
 
 ### Android
 
-Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35. The current scaffold starts a foreground Ktor server on port 8765 and supports temporary sessions, pairing requests, and manual peer approval. Device/browser interoperability and an Android build have not yet been verified.
+The Android prototype starts a foreground Ktor service on port 8765, creates a temporary session, accepts browser pairing requests, lets the user approve a peer, and creates a native WebRTC answer for an approved browser peer. The Android DataChannel is observed but does not yet process application messages or file data.
 
-## Current milestone limitations
+## Current limitations
 
-The pairing server uses development HTTP and permissive CORS. It is not safe for confidential transfers or untrusted networks. No SDP/ICE signaling or file-byte endpoints exist, and the browser intentionally does not upload files. The next prototype is WebRTC DataChannel with a manually compared safety number derived from both DTLS fingerprints. Peer capabilities, per-transfer receiver approval, bounded streaming, and integrity verification remain required before file transfer is enabled.
+- No usable file upload or download.
+- No Android-to-Android peer discovery or transfer.
+- No browser-side transfer queue, receiver approval, file save path, progress, cancellation, retry, or resume.
+- No verified physical-device Android ↔ Chrome/Edge/Firefox interoperability.
+- No verified hotspot / Wi-Fi Direct fallback.
+- HTTP signalling and permissive CORS are development-only; security hardening is still required.
 
 ## Security principles
 
-- Never transmit file bytes to a third-party service.
-- Authenticate the negotiated peer identities before sending files.
-- Require receiver approval before accepting incoming files.
+- File bytes must never pass through a third-party service.
+- Authenticate the negotiated peer identities before authorizing application data.
+- Require explicit receiver approval for every incoming transfer.
 - Use DTLS-protected WebRTC DataChannels; a checksum is not authentication.
-- Stream files in bounded chunks; avoid loading entire files into memory.
+- Stream bounded chunks; do not load entire large files into memory.
 - Verify SHA-256 after transfer and reject unsafe filenames.
-- Close sessions and revoke capabilities when they expire.
+- Close sessions and revoke peer capabilities when they expire or are stopped.
+- Show privacy facts only when they are verified from the active session.
 
-## Roadmap
+## Delivery order
 
-1. Validate Android/browser WebRTC connectivity and safety-number comparison on LAN.
-2. Add approved-peer capabilities, receiver-approved file streaming, progress, and SHA-256 verification.
-3. Add Android-to-Android discovery and transfer over LAN.
-4. Add browser-hosted sessions and Wi-Fi Direct / hotspot fallback, then interoperability testing.
+1. Validate and harden the direct Android/browser WebRTC channel and safety-number verification on real devices.
+2. Implement receiver-approved file transfer in both directions, including bounded streaming, progress, cancellation, integrity checks, and recovery.
+3. Implement native Android-to-Android discovery and transfers, with either Android device able to host.
+4. Deliver the full Send / Receive UX and tested hotspot / Wi-Fi Direct fallback where supported.
 
-See [architecture](docs/architecture.md), [protocol](docs/protocol.md), [security design](docs/security-design.md), and [ADR 0001](docs/adr/0001-webrtc-safety-number.md).
+See [product requirements](docs/product-requirements.md), [architecture](docs/architecture.md), [protocol](docs/protocol.md), [security design](docs/security-design.md), and [ADR 0001](docs/adr/0001-webrtc-safety-number.md).
