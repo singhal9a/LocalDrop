@@ -153,7 +153,7 @@ export default function App() {
         const destination=await sendFileToAndroid(channel,file,progress=>{
           setTransferProgress(progress);
           const percent=progress.totalBytes===0?100:Math.round(progress.sentBytes/progress.totalBytes*100);
-          const label=progress.phase==="hashing"?"Preparing file checksum…":progress.phase==="waiting-approval"?"Waiting for approval on Android…":progress.phase==="sending"?`Sending ${percent}%`:progress.phase==="verifying"?"Verifying file on Android…":"Transfer complete";
+          const label=progress.phase==="connecting"?"Checking the Android file receiver…":progress.phase==="hashing"?"Preparing file checksum…":progress.phase==="waiting-approval"?"Android received the offer. Waiting for approval…":progress.phase==="sending"?`Sending ${percent}%`:progress.phase==="verifying"?"Verifying file on Android…":"Transfer complete";
           setTransferStatus(`${file.name}: ${label}`);
         });
         setTransferStatus(`${file.name} saved on phone (${destination}).`);
