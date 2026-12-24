@@ -50,11 +50,12 @@ The browser can request pairing with an Android host and submit a WebRTC offer a
 
 ### Android
 
-The Android prototype starts a foreground Ktor service on port 8765, creates a temporary session, accepts browser pairing requests, lets the user approve a peer, and creates a native WebRTC answer for an approved browser peer. The Android DataChannel is observed but does not yet process application messages or file data.
+The Android prototype starts a foreground Ktor service on port 8765, creates a temporary session, serves the compiled browser UI from the same root URL, accepts browser pairing requests, lets the user approve a peer, and creates a native WebRTC answer for an approved browser peer. The Android DataChannel is observed but does not yet process application messages or file data. The Android home screen now shows Send and Receive choices; only Receive session hosting is currently available.
 
 ## Current limitations
 
-- No usable file upload or download.
+- No usable file upload or download; Send and Receive are visible mode choices, but the actual file-transfer actions are not implemented.
+- The PC browser UI is packaged inside the APK and should load at `http://<phone-lan-ip>:8765/` after a Receive session is started.
 - No Android-to-Android peer discovery or transfer.
 - No browser-side transfer queue, receiver approval, file save path, progress, cancellation, retry, or resume.
 - No verified physical-device Android ↔ Chrome/Edge/Firefox interoperability.
