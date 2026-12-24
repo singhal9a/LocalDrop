@@ -1,6 +1,6 @@
 # LocalDrop prototype test plan
 
-**Purpose:** Validate the packaged Android-hosted browser UI and the current pairing/identity scaffold. This plan does not describe a finished file-transfer test because file-byte transfer is not implemented yet.
+**Purpose:** Validate the packaged Android-hosted browser UI and the current pairing/identity scaffold. The current branch adds computer-to-Android file transfer. It still requires end-to-end physical-device validation.
 
 ## Test setup
 
@@ -75,12 +75,28 @@ Only proceed if Stage 3 passes.
 
 **Important limitation:** This only tests the current browser-side comparison and Android safety-number display. The Android side does not yet participate in complete mutual confirmation, and physical-device interoperability remains an experimental gate. Do not send confidential files.
 
-## Not in scope for this prototype build
+## Stage 5 — Computer-to-Android file transfer
 
-- Android-to-PC or PC-to-Android file bytes.
-- Android-to-Android discovery or transfer.
-- QR scanning, category-based file picking, incoming file approval, or transfer queue.
-- Progress, speed, cancellation, retry, resume, or SHA-256 file verification.
+1. Pair the Linux/Windows browser with the Android phone and verify the safety number.
+2. Select a small test file in the browser and choose Send.
+3. Confirm Android displays the offered file name and size.
+4. Reject one offer and confirm the browser reports rejection without sending file bytes.
+5. Offer the test file again and accept it on Android.
+6. Confirm progress is visible on Android and in the browser.
+7. Confirm the file appears under Downloads/LocalDrop.
+8. Compare source and destination SHA-256 hashes.
+9. Test a zero-byte file and a file above the 1 GiB limit.
+10. Cancel a transfer or stop the Android session mid-transfer; confirm no partial file appears in Downloads.
+
+**Pass:** An unapproved file is never written; only a complete file with a matching size and SHA-256 is published.
+
+## Not in scope for this build
+
+- Android-to-PC file transfer and browser-side receive approval.
+- Android-to-Android discovery/transfer.
+- QR scanning, native Android file categories, resume/retry, and multi-file queue management.
+- Hotspot / Wi-Fi Direct fallback.
+- Production security approval. Pairing/signalling still uses HTTP and permissive CORS.
 - Hotspot / Wi-Fi Direct fallback.
 - Production security approval. The current signalling server still uses HTTP and permissive CORS.
 
