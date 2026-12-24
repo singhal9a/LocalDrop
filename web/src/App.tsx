@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocalDropOffer, type VerifiedLocalDropChannel } from "./lib/webrtcPeer";
 
 type Transfer = { name: string; size: number };
+type BrowserMode = "send" | "receive";
 const formatBytes = (n:number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : n < 1073741824 ? `${(n/1048576).toFixed(1)} MB` : `${(n/1073741824).toFixed(2)} GB`;
 
 function browserPeerId() {
@@ -17,7 +18,8 @@ function browserPeerId() {
 }
 
 export default function App() {
-  const [host,setHost]=useState("http://192.168.1.10:8765");
+  const [host,setHost]=useState(()=>window.location.origin);
+  const [mode,setMode]=useState<BrowserMode>("send");
   const [sessionId,setSessionId]=useState("");
   const [code,setCode]=useState("");
   const [paired,setPaired]=useState(false);
@@ -109,8 +111,22 @@ export default function App() {
     <main className="shell">
     <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><span className="brand-mark">L<span/></span> LocalDrop</a><span className="privacy"><i/> LAN PROTOTYPE</span></header>
     <section className="hero"><p className="eyebrow">MADE FOR NEARBY SHARING</p><h1>Share nearby.<br/><em>Stay in control.</em></h1><p className="intro">Connect devices on your local Wi-Fi. No desktop app is needed for the browser experience. File transfer is not enabled in this preview yet.</p><div className="hero-accent"><span/> Soft by nature. Local by design.</div></section>
-    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>Join a nearby device</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
-      <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="http://192.168.1.10:8765"/></label>
+    <section className="mode-grid" aria-label="Choose transfer direction">
+      <button type="button" className={`mode-card${mode==="send"?" selected":""}`} onClick={()=>setMode("send")} aria-pressed={mode==="send"}>
+        <span className="mode-icon">↑</span>
+        <strong>Send to phone</strong>
+        <small>Choose files on this computer</small>
+        <span className="mode-state">Preview · transfer not enabled</span>
+      </button>
+      <button type="button" className={`mode-card${mode==="receive"?" selected":""}`} onClick={()=>setMode("receive")} aria-pressed={mode==="receive"}>
+        <span className="mode-icon">↓</span>
+        <strong>Receive from phone</strong>
+        <small>Prepare this computer to receive</small>
+        <span className="mode-state">Preview · transfer not enabled</span>
+      </button>
+    </section>
+    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>{mode==="send"?"Connect to send":"Connect to receive"}</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
+      <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="Phone address (filled automatically)"/><small className="field-hint">When this page is opened from your phone\u2019s LocalDrop address, this is filled automatically.</small></label>
       <label>Session ID<input value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="Session ID from the host"/></label>
       <label>Pairing code<input value={code} onChange={e=>setCode(e.target.value)} placeholder="Code shown on the host" inputMode="numeric" autoComplete="one-time-code"/></label>
       <button className="primary" onClick={pair}>Request pairing <span>→</span></button><p className="notice" role="status">{message}</p>
@@ -118,12 +134,14 @@ export default function App() {
     {paired&&<section className="panel"><div className="panel-heading"><div><p className="eyebrow">02 / VERIFY</p><h2>Authenticate this device</h2></div><span className={identityVerified?"status online":"status"}>{identityVerified?"Verified":"Not verified"}</span></div>
       {!safetyNumber?<button className="primary" onClick={establishSecureChannel}>Establish direct connection <span>→</span></button>:<><p className="notice">Compare this number with the Android host. Do not continue if any digit differs.</p><p className="safety-number">{safetyNumber}</p><label>Enter the number shown on Android<input value={peerNumber} onChange={e=>setPeerNumber(e.target.value)} placeholder="0000 0000" inputMode="numeric" autoComplete="off"/></label><button className="primary" onClick={confirmIdentity} disabled={identityVerified}>Confirm matching number</button></>}
     </section>}
-    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / TRANSFER</p><h2>Choose files to send</h2></div><span className="muted">Preview</span></div>
-      <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Files stay in this browser until you choose to send.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
+    {mode==="send" ? <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / SEND</p><h2>Choose files from this computer</h2></div><span className="muted">Preview only</span></div>
+      <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Selection stays local. Sending is not available in this prototype.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
       {files.length>0&&<div className="file-summary"><strong>{files.length} file(s) selected</strong><span>{formatBytes(totalBytes)}</span></div>}
-      {transfers.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · ready</small></div>)}
-      <button className="secondary" disabled={!identityVerified||files.length===0} onClick={prepareFiles}>Prepare selected files</button>{!paired&&<p className="footnote">Pairing, host approval, and safety-number comparison are required. File transfer is not enabled yet.</p>}
-    </section>
+      {transfers.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · preview</small></div>)}
+      <button className="secondary" disabled>File transfer is not available yet</button>
+    </section> : <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / RECEIVE</p><h2>Receive files on this computer</h2></div><span className="muted">Coming soon</span></div>
+      <div className="receive-preview"><span className="receive-preview-icon">↓</span><strong>Ready when receiving is implemented</strong><p>This mode is reserved for receiving files sent from your Android phone. The current prototype can pair and negotiate a connection, but it cannot transfer file data yet.</p></div>
+    </section>}
     <footer><span>LocalDrop · Early preview</span><span>Created by Ankit Singhal</span></footer>
     </main>
   </>;
