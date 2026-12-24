@@ -193,3 +193,10 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 24px
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Option 1: two phones connected by a transfer arrow. */
+.brand-mark-icon { display:block; width:34px; height:34px; border-radius:12px; }
+.splash-mark-image { position:relative; width:104px; height:104px; border-radius:34px; box-shadow:0 18px 48px rgba(46,73,55,.13), inset 0 1px 0 rgba(255,255,255,.9); animation:mark-arrive .85s cubic-bezier(.2,.8,.2,1) both; }
+.transfer-progress { margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--surface-soft); }
+.progress-track { height:8px; overflow:hidden; border-radius:999px; background:#D6E0D4; }
+.progress-fill { height:100%; border-radius:inherit; background:var(--forest); transition:width .12s linear; }
