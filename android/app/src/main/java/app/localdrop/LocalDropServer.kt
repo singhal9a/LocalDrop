@@ -39,12 +39,27 @@ data class WebRtcOfferRequest(val peerId: String, val sessionNonce: String, val 
 data class WebRtcAnswerResponse(val answerSdp: String, val safetyNumber: String)
 
 @Serializable
+data class TransferSnapshot(
+    val transferId: String,
+    val peerId: String,
+    val fileName: String,
+    val size: Long,
+    val mimeType: String,
+    val sha256: String,
+    val bytesReceived: Long = 0,
+    val status: String = "pending",
+    val savedTo: String? = null,
+    val error: String? = null
+)
+
+@Serializable
 data class HostSnapshot(
     val sessionId: String,
     val pairingCode: String,
     val expiresAtEpochMs: Long,
     val address: String,
-    val peers: List<PeerState>
+    val peers: List<PeerState>,
+    val transfers: List<TransferSnapshot> = emptyList()
 )
 
 object LocalDropServer {
@@ -58,6 +73,7 @@ object LocalDropServer {
     private val peers = ConcurrentHashMap<String, PeerState>()
     private val attempts = ConcurrentHashMap<String, Int>()
     private val webRtcPeers = ConcurrentHashMap<String, WebRtcHostPeer>()
+    private val transfers = ConcurrentHashMap<String, TransferSnapshot>()
     private var appContext: Context? = null
     private val mutableSnapshot = MutableStateFlow<HostSnapshot?>(null)
     val snapshot: StateFlow<HostSnapshot?> = mutableSnapshot
@@ -223,7 +239,12 @@ object LocalDropServer {
                     var createdPeer: WebRtcHostPeer? = null
                     try {
                         val context = appContext ?: error("Host context unavailable.")
-                        val result = WebRtcHostPeer.answer(context, request.offerSdp)
+                        val result = WebRtcHostPeer.answer(
+                            context,
+                            request.offerSdp,
+                            onTransferOffer = { offer -> registerTransfer(request.peerId, offer) },
+                            onTransferUpdate = { update -> updateTransfer(request.peerId, update) }
+                        )
                         val hostPeer = result.first
                         createdPeer = hostPeer
                         val answerSdp = result.second
@@ -251,6 +272,7 @@ object LocalDropServer {
         mutableSnapshot.value = null
         peers.clear()
         attempts.clear()
+        transfers.clear()
         webRtcPeers.values.forEach { it.close() }
         webRtcPeers.clear()
         appContext = null
@@ -271,6 +293,52 @@ object LocalDropServer {
     @Synchronized
     fun approve(peerId: String) {
         peers[peerId]?.let { peers[peerId] = it.copy(approved = true) }
+        publish()
+    }
+
+    @Synchronized
+    fun approveTransfer(transferId: String) {
+        val transfer = transfers[transferId] ?: return
+        if (transfer.status != "pending") return
+        val peer = webRtcPeers[transfer.peerId] ?: return
+        peer.acceptTransfer(transferId)
+        transfers[transferId] = transfer.copy(status = "receiving", error = null)
+        publish()
+    }
+
+    @Synchronized
+    fun rejectTransfer(transferId: String) {
+        val transfer = transfers[transferId] ?: return
+        if (transfer.status != "pending") return
+        webRtcPeers[transfer.peerId]?.rejectTransfer(transferId)
+        transfers[transferId] = transfer.copy(status = "rejected")
+        publish()
+    }
+
+    @Synchronized
+    private fun registerTransfer(peerId: String, offer: FileTransferOffer) {
+        if (transfers.containsKey(offer.transferId)) return
+        transfers[offer.transferId] = TransferSnapshot(
+            transferId = offer.transferId,
+            peerId = peerId,
+            fileName = offer.fileName,
+            size = offer.size,
+            mimeType = offer.mimeType,
+            sha256 = offer.sha256
+        )
+        publish()
+    }
+
+    @Synchronized
+    private fun updateTransfer(peerId: String, update: FileTransferProgress) {
+        val current = transfers[update.transferId] ?: return
+        if (current.peerId != peerId) return
+        transfers[update.transferId] = current.copy(
+            bytesReceived = update.bytesReceived,
+            status = update.status,
+            savedTo = update.savedTo,
+            error = update.error
+        )
         publish()
     }
 
@@ -295,7 +363,8 @@ object LocalDropServer {
             pairingCode = pairingCode,
             expiresAtEpochMs = expiresAt,
             address = localAddress(),
-            peers = peers.values.sortedBy { it.deviceName }
+            peers = peers.values.sortedBy { it.deviceName },
+            transfers = transfers.values.sortedBy { it.fileName }
         )
     }
 }
