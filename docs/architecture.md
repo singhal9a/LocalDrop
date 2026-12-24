@@ -1,8 +1,10 @@
 # LocalDrop architecture
 
+The canonical product scope, cross-platform flows, UI acceptance criteria, ShareMe benchmark, and release gates are maintained in [product requirements](product-requirements.md).
+
 ## Product shape
 
-LocalDrop is a local-network transfer tool, not a messaging service. Android can host a local signaling/control endpoint; browser-to-Android file bytes are planned for a direct WebRTC DataChannel rather than an unauthenticated HTTP upload.
+LocalDrop is a local-network transfer tool, not a messaging service. Android can host a local signaling/control endpoint; browser-to-Android file bytes are intended to use a direct WebRTC DataChannel rather than an unauthenticated HTTP upload. The current branch has a pairing/signalling and safety-number prototype only: end-to-end identity verification is not yet device-validated, and file transfer is not implemented.
 
 ## Components
 
@@ -26,7 +28,7 @@ LocalDrop is a local-network transfer tool, not a messaging service. Android can
 ### Peer modes
 - Android ↔ Android: NSD/mDNS discovery, then direct authenticated WebRTC DataChannel or a separately reviewed native transport.
 - Android ↔ desktop browser: Android hosts rendezvous/signaling; WebRTC DataChannel carries file bytes after both peers compare a safety number derived from the negotiated DTLS fingerprints.
-- Browser-hosted session: browser uses the same WebRTC DataChannel model with a local signaling exchange. A browser cannot bind an arbitrary TCP/HTTP listener.
+- Browser-hosted session: an optional later architecture direction, not part of the initial agreed release scope. A browser cannot bind an arbitrary TCP/HTTP listener, so it would require a different local rendezvous design.
 - Wi-Fi Direct / hotspot: Android platform support varies by OS and OEM. Desktop support is inconsistent; explain when a user must join the host's hotspot manually.
 
 ## Browser-to-Android security flow (prototype target)
@@ -41,7 +43,7 @@ LocalDrop is a local-network transfer tool, not a messaging service. Android can
 
 ## Security boundaries
 
-- WebRTC DTLS protects the data channel in transit. The manually compared safety number authenticates the negotiated DTLS identities against a signaling MITM; it must be checked on both endpoints.
+- WebRTC DTLS is the intended data-channel protection. The manually compared safety number must authenticate the negotiated DTLS identities against a signalling MITM on both endpoints. The current prototype has not yet proven this end to end on real devices.
 - Pairing codes are rendezvous aids, not bearer tokens or encryption keys.
 - SHA-256 detects file corruption; it does not authenticate the sender.
 - Use only LAN ICE candidates in the first prototype; no third-party STUN/TURN or relay.
@@ -59,16 +61,23 @@ LocalDrop is a local-network transfer tool, not a messaging service. Android can
 
 ## Milestones
 
-### M1 — Secure Android host + browser
-- Implement local signaling and WebRTC DataChannel negotiation.
-- Verify matching safety numbers on Android and desktop browsers.
-- Add approved-peer authorization, per-transfer approval, bounded streaming, progress, and SHA-256 verification only after the transport gate passes.
+### M1 — Prove the secure Android host + browser channel
+- Validate and harden the existing local signalling and WebRTC offer/answer scaffolds.
+- Verify matching safety numbers on both endpoints using real Android devices and desktop browsers; fail closed on mismatch or tampering.
+- Add peer-scoped authorization and mutual identity confirmation.
+- Only after the transport gate passes, implement per-transfer receiver approval, bounded streaming, progress, cancellation, cleanup, and SHA-256 verification.
 
 ### M2 — Android peer
 Add Android peer discovery and the same authenticated peer protocol over LAN.
 
-### M3 — Browser host
-Support browser-hosted signaling while preserving explicit peer identity comparison and session expiry.
+### M3 — Fallback connectivity
+Add Android Wi-Fi Direct / hotspot flow with capability detection and clear manual join instructions for unsupported desktop cases.
 
-### M4 — Fallback connectivity
-Add Android Wi-Fi Direct / hotspot flow, with clear manual join instructions for unsupported desktop cases.
+### M4 — UX, recovery, and compatibility
+Complete the Send / Receive UI, transfer history, interruption recovery/resume, and the tested Android/browser compatibility matrix.
+
+### Later / optional — Browser host
+Consider browser-hosted signalling only if it adds real value without weakening the local-only trust model.
+
+### Archived fallback note
+The fallback architecture must detect Android OS/OEM capabilities and must not promise universal Windows/Linux compatibility.
