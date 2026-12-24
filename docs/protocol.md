@@ -10,6 +10,7 @@ This document describes the development pairing/signalling scaffold and the firs
 - The Android UI is the peer-approval surface. The browser polls `GET /api/v1/session/{sessionId}/peer/{peerId}/status` and detects approval automatically; users do not submit the pairing code a second time.
 - After Android host approval, `POST /api/v1/session/{sessionId}/webrtc/offer` accepts a browser SDP offer, session nonce, and role-bound peer IDs. Android creates a WebRTC answer and returns the answer SDP and derived safety number.
 - Browser sends remain gated until the user confirms the safety number shown by Android; Android additionally requires per-file approval.
+- Before each file, the browser sends a protocol-version handshake and requires an Android `receiver-ready` acknowledgement. Android acknowledges each valid metadata offer before the browser waits for the user's approval. This distinguishes a missing DataChannel receiver from a user who has not accepted the transfer.
 - The browser-to-Android transfer path sends a metadata offer, waits for Android approval, streams 48 KiB ordered chunks with browser-side DataChannel backpressure, and finishes with a control message.
 - Android writes to a private temporary file and calculates SHA-256 while receiving. It publishes the file to Downloads/LocalDrop only after both declared size and digest match. Cancellation, oversize, mismatch, and file I/O errors discard the temporary data.
 - The first transfer implementation supports computer-to-Android only, one active file per peer, with a 1 GiB limit. Android-to-computer and Android-to-Android transfer remain pending.
@@ -72,13 +73,15 @@ responder peer ID
 answer SHA-256 fingerprint
 ```
 
-The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` create a LAN-only offer and derive a safety number. The React UI posts its gathered SDP offer to `POST /api/v1/session/{sessionId}/webrtc/offer` after Android peer approval. Android creates an answer using the prefixed `io.github.webrtc-sdk:android-prefixed:150.7871.10` library, gathers LAN ICE candidates, derives a safety number in `WebRtcIdentity.kt`, and displays it beside the approved peer in the Android UI. No STUN/TURN servers are configured. The browser blocks its own application sends/message delivery until the user enters the number displayed on Android. The Android side currently displays but does not confirm the number, and its DataChannel observer ignores application messages. Therefore this is identity-check scaffolding, not yet a proven mutually authenticated channel. The two implementations have not been exercised together on physical devices. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
+The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` create a LAN-only offer and derive a safety number. The React UI posts its gathered SDP offer to `POST /api/v1/session/{sessionId}/webrtc/offer` after Android peer approval. Android creates an answer using the prefixed `io.github.webrtc-sdk:android-prefixed:150.7871.10` library, gathers LAN ICE candidates, derives a safety number in `WebRtcIdentity.kt`, and displays it beside the approved peer in the Android UI. No STUN/TURN servers are configured. The browser blocks its own application sends/message delivery until the user enters the number displayed on Android. The Android side displays but does not yet participate in a mutual second-endpoint confirmation. The physical transfer path remains a development prototype; CI checks do not establish physical-device interoperability. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
 
 Both devices display the number. Users must compare all digits. A mismatch, rejection, or timeout closes the peer connection. Only after both sides confirm may application data flow. This manual comparison authenticates the negotiated DTLS identities against a signaling intermediary; it is not a password or bearer token.
 
 ### Transfer control messages
 
+- `sender-hello` / `receiver-ready`: protocol version 1 handshake proving the Android DataChannel observer is attached before a file offer is sent.
 - `transfer-offer`: transfer ID, display name, declared byte size, MIME type, and SHA-256 digest.
+- `transfer-offer-received`: Android has parsed the offer and published it to the incoming-transfer UI; this is not acceptance.
 - `transfer-accepted` / `transfer-rejected`: Android's per-file approval decision.
 - Binary DataChannel messages: 48 KiB ordered chunks, with browser-side buffered-amount backpressure.
 - `transfer-finish`: end-of-stream marker.
