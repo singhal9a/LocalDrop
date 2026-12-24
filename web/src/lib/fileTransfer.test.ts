@@ -14,6 +14,7 @@ function mockDataChannel(): MockDataChannel {
   const closeListeners = new Set<() => void>();
   const sentControls: Array<Record<string, unknown>> = [];
   const sentChunks: Uint8Array[] = [];
+  const fileNames = new Map<string, string>();
   let offerDecision: "accept" | "reject" = "accept";
   const emit = (message: Record<string, unknown>) => {
     queueMicrotask(() => listeners.forEach(listener => listener(JSON.stringify(message))));
@@ -28,11 +29,12 @@ function mockDataChannel(): MockDataChannel {
         if (message.type === "sender-hello") {
           emit({ type: "receiver-ready", protocolVersion: 1 });
         } else if (message.type === "transfer-offer") {
+          fileNames.set(String(message.transferId), String(message.fileName ?? "sample.txt"));
           emit({ type: "transfer-offer-received", transferId: message.transferId });
           if (offerDecision === "accept") emit({ type: "transfer-accepted", transferId: message.transferId });
           else emit({ type: "transfer-rejected", transferId: message.transferId, reason: "Rejected on Android." });
         } else if (message.type === "transfer-finish") {
-          emit({ type: "transfer-result", transferId: message.transferId, savedTo: "Downloads/LocalDrop/" + String(message.fileName ?? "sample.txt") });
+          emit({ type: "transfer-result", transferId: message.transferId, savedTo: "Downloads/LocalDrop/" + (fileNames.get(String(message.transferId)) ?? "sample.txt") });
         }
       } else if (data instanceof ArrayBuffer) {
         sentChunks.push(new Uint8Array(data.slice(0)));
