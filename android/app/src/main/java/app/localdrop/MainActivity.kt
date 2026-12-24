@@ -346,8 +346,12 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
                         Text("Open this address on a device using the same Wi-Fi:", color = LocalDropPalette.muted, fontSize = 13.sp)
                         Text("http://${session.address}:8765", color = LocalDropPalette.forest, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Text("Open this exact address on your computer. The browser page is bundled in LocalDrop; no separate web server is needed.", color = LocalDropPalette.muted, fontSize = 11.sp, lineHeight = 16.sp)
-                        Text("SESSION ID", color = LocalDropPalette.muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
-                        Text(session.sessionId, color = LocalDropPalette.ink, fontSize = 12.sp)
+                        Text(
+                            "Enter only this six-digit code on the computer. LocalDrop exchanges the session details automatically.",
+                            color = LocalDropPalette.muted,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp
+                        )
                         Surface(color = LocalDropPalette.sunshineSoft, shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                                 Text("PAIRING CODE", color = LocalDropPalette.warning, fontSize = 9.sp, letterSpacing = 1.3.sp)
