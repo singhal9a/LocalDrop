@@ -27,6 +27,7 @@ The canonical acceptance criteria are in [Product requirements](docs/product-req
 
 - `docs/product-requirements.md` — canonical product scope, UI acceptance criteria, ShareMe benchmark, milestones, and release gates.
 - `docs/design-system.md` — reusable soft sage-and-sunshine palette, typography, shapes, motion, and cross-app design rules.
+- `docs/test-plan.md` — step-by-step smoke test for the Android-hosted browser UI, pairing, and prototype identity flow.
 - `docs/architecture.md` — platform architecture and platform constraints.
 - `docs/protocol.md` — current development pairing/signalling API and proposed transfer protocol.
 - `docs/security-design.md` — threat model, transport decision, and security release gates.
