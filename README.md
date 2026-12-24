@@ -28,6 +28,8 @@ The canonical acceptance criteria are in [Product requirements](docs/product-req
 - `docs/product-requirements.md` — canonical product scope, UI acceptance criteria, ShareMe benchmark, milestones, and release gates.
 - `docs/design-system.md` — reusable soft sage-and-sunshine palette, typography, shapes, motion, and cross-app design rules.
 - `docs/test-plan.md` — step-by-step smoke test for the Android-hosted browser UI, pairing, and prototype identity flow.
+- `docs/android-size-performance.md` — measured APK footprint and ABI/R8 optimization.
+- `docs/release-signing.md` — stable signing key setup, package identity, and update versioning.
 - `docs/architecture.md` — platform architecture and platform constraints.
 - `docs/protocol.md` — current development pairing/signalling API and proposed transfer protocol.
 - `docs/security-design.md` — threat model, transport decision, and security release gates.
@@ -51,7 +53,7 @@ The browser can request pairing with an Android host and submit a WebRTC offer a
 
 ### Android
 
-The Android prototype starts a foreground Ktor service on port 8765, creates a temporary session, serves the compiled browser UI from the same root URL, accepts browser pairing requests, lets the user approve a peer, and creates a native WebRTC answer for an approved browser peer. The Android DataChannel is observed but does not yet process application messages or file data. The Android home screen now shows Send and Receive choices; only Receive session hosting is currently available.
+The Android prototype starts a foreground Ktor service on port 8765, creates a temporary session, serves the compiled browser UI from the same root URL, accepts browser pairing using only the six-digit code, lets the user approve a peer, and lets the browser detect approval automatically. The Android DataChannel is observed but does not yet process application messages or file data. The Android home screen now shows Send and Receive choices; only Receive session hosting is currently available.
 
 ## Current limitations
 
@@ -62,6 +64,13 @@ The Android prototype starts a foreground Ktor service on port 8765, creates a t
 - No verified physical-device Android ↔ Chrome/Edge/Firefox interoperability.
 - No verified hotspot / Wi-Fi Direct fallback.
 - HTTP signalling and permissive CORS are development-only; security hardening is still required.
+
+## Android build and update compatibility
+
+- The package ID remains `app.localdrop`; app display-name changes must not change it.
+- CI assigns an increasing `versionCode` from the workflow run number.
+- ABI-specific APKs and R8-shrunk release builds reduce unnecessary packaged native code.
+- Configure the persistent signing key using [release signing](docs/release-signing.md). Earlier prototype builds used ephemeral debug certificates; the first persistent-key APK requires one uninstall/reinstall migration. Later APKs can update in place.
 
 ## Security principles
 
