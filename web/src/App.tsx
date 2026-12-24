@@ -72,7 +72,8 @@ export default function App() {
       setSessionId(result.sessionId);
       if(result.status==="approved"){
         setPaired(true);
-        setMessage("Approved by Android. You can now establish the direct connection.");
+        setMessage("Approved by Android. Establishing the direct connection…");
+        await establishSecureChannel(result.sessionId);
         return;
       }
       setMessage("Request sent. Approve this browser on Android; LocalDrop will detect approval automatically. You do not need to enter the code again.");
@@ -86,7 +87,8 @@ export default function App() {
         const peerStatus=await statusResponse.json() as {status?:string};
         if(peerStatus.status==="approved"){
           setPaired(true);
-          setMessage("Approved by Android. You can now establish the direct connection.");
+          setMessage("Approved by Android. Establishing the direct connection…");
+          await establishSecureChannel(result.sessionId);
           return;
         }
       }
@@ -98,14 +100,16 @@ export default function App() {
     }
   }
 
-  async function establishSecureChannel(){
+  async function establishSecureChannel(activeSessionId=sessionId){
     const base=host.trim().replace(/\/$/,"");
     const peerId=browserPeerId();
+    const session=activeSessionId.trim();
+    if(!session){setMessage("No active Android session. Start Receive on the phone and pair again.");return;}
     let offer: Awaited<ReturnType<typeof createLocalDropOffer>>|undefined;
     try{
       setMessage("Negotiating a direct LAN WebRTC connection…");
-      offer=await createLocalDropOffer(peerId,sessionId.trim());
-      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(sessionId.trim())}/webrtc/offer`,{
+      offer=await createLocalDropOffer(peerId,session);
+      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(session)}/webrtc/offer`,{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({peerId,sessionNonce:offer.sessionNonce,initiatorPeerId:offer.initiatorPeerId,responderPeerId:offer.responderPeerId,offerSdp:offer.offerSdp})
       });
