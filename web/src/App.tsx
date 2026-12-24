@@ -126,7 +126,7 @@ export default function App() {
       </button>
     </section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>{mode==="send"?"Connect to send":"Connect to receive"}</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
-      <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="Phone address (filled automatically)"/><small className="field-hint">When this page is opened from your phone\u2019s LocalDrop address, this is filled automatically.</small></label>
+      <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="Phone address (filled automatically)"/><small className="field-hint">When this page is opened from your phone's LocalDrop address, this is filled automatically.</small></label>
       <label>Session ID<input value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="Session ID from the host"/></label>
       <label>Pairing code<input value={code} onChange={e=>setCode(e.target.value)} placeholder="Code shown on the host" inputMode="numeric" autoComplete="one-time-code"/></label>
       <button className="primary" onClick={pair}>Request pairing <span>→</span></button><p className="notice" role="status">{message}</p>
