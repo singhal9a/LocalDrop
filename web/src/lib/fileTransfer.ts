@@ -44,7 +44,7 @@ function waitForControl(
   timeoutMs: number,
 ): ControlWaiter {
   let unsubscribe = () => {};
-  let timeout = 0;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   let settled = false;
   let resolvePromise!: (message: TransferControl) => void;
   let rejectPromise!: (error: Error) => void;
@@ -55,7 +55,7 @@ function waitForControl(
   });
   let unsubscribeClose = () => {};
   const cleanup = () => {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
     unsubscribe();
     unsubscribeClose();
   };
@@ -81,7 +81,7 @@ function waitForControl(
     finish(message);
   });
   unsubscribeClose = channel.onClose(() => fail(new Error("The direct connection closed before Android responded.")));
-  timeout = window.setTimeout(
+  timeout = setTimeout(
     () => fail(new Error("Timed out waiting for the Android receiver.")),
     timeoutMs,
   );
@@ -94,7 +94,7 @@ function waitForTransferDecision(
   onOfferReceived: () => void,
 ): ControlWaiter {
   let unsubscribe = () => {};
-  let timeout = 0;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   let settled = false;
   let resolvePromise!: (message: TransferControl) => void;
   let rejectPromise!: (error: Error) => void;
@@ -104,7 +104,7 @@ function waitForTransferDecision(
   });
   let unsubscribeClose = () => {};
   const cleanup = () => {
-    window.clearTimeout(timeout);
+    clearTimeout(timeout);
     unsubscribe();
     unsubscribeClose();
   };
@@ -128,8 +128,8 @@ function waitForTransferDecision(
     if (message.transferId !== transferId || !message.type) return;
     if (message.type === "transfer-offer-received") {
       onOfferReceived();
-      window.clearTimeout(timeout);
-      timeout = window.setTimeout(
+      clearTimeout(timeout);
+      timeout = setTimeout(
         () => fail(new Error("Android received the file offer but no one accepted it. Check the phone and try again.")),
         120_000,
       );
@@ -141,14 +141,14 @@ function waitForTransferDecision(
   });
 
   unsubscribeClose = channel.onClose(() => fail(new Error("The direct connection closed before Android received the file offer.")));
-  timeout = window.setTimeout(
+  timeout = setTimeout(
     () => fail(new Error("Android did not acknowledge the file offer. The phone's receiver did not receive the request.")),
     15_000,
   );
   return { promise, cancel: fail };
 }
 
-const pause = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
+const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 /** Send one file only after the Android DataChannel listener and receiver UI acknowledge readiness. */
 export async function sendFileToAndroid(
