@@ -29,9 +29,14 @@ export default function App() {
   const channelRef=useRef<VerifiedLocalDropChannel|null>(null);
   const [message,setMessage]=useState("Connect to an Android LocalDrop host on the same Wi-Fi network.");
   const [showSplash,setShowSplash]=useState(true);
+  const [splashLeaving,setSplashLeaving]=useState(false);
   useEffect(()=>{
+    const leaveTimer=window.setTimeout(()=>setSplashLeaving(true),1650);
     const splashTimer=window.setTimeout(()=>setShowSplash(false),2200);
-    return ()=>window.clearTimeout(splashTimer);
+    return ()=>{
+      window.clearTimeout(leaveTimer);
+      window.clearTimeout(splashTimer);
+    };
   },[]);
   const totalBytes=useMemo(()=>files.reduce((sum,file)=>sum+file.size,0),[files]);
 
@@ -86,7 +91,7 @@ export default function App() {
   function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Sending remains disabled until authenticated encryption and the transfer endpoint are implemented.");}
 
   return <>
-    {showSplash&&<div className="splash-screen" role="dialog" aria-modal="true" aria-label="LocalDrop launch screen">
+    {showSplash&&<div className={`splash-screen${splashLeaving?" splash-leaving":""}`} role="dialog" aria-modal="true" aria-label="LocalDrop launch screen">
       <div className="splash-art" aria-hidden="true">
         <span className="splash-orbit splash-orbit-one"/>
         <span className="splash-orbit splash-orbit-two"/>
