@@ -1,7 +1,6 @@
 package app.localdrop
 
 import android.content.Context
-import android.content.res.AssetManager
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.cio.*
@@ -15,7 +14,6 @@ import io.ktor.http.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
-import java.io.FileNotFoundException
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.SecureRandom
