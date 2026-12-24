@@ -28,8 +28,8 @@ The GitHub Actions Android job performs these steps automatically.
 - Serves the compiled React browser UI from `GET /` and its JavaScript/CSS assets from `/assets/*`; the computer opens the same address shown on Android.
 - Provides visible Send and Receive choices; Receive can start the current Android-hosted pairing session, while Send is explicitly marked as not yet implemented.
 - Creates a 10-minute session with a session ID and six-digit pairing code.
-- Accepts browser pairing requests at `POST /api/v1/session/{sessionId}/pair`.
-- Shows pending peers in the Android UI and allows explicit host approval.
+- Accepts browser pairing by six-digit code at `POST /api/v1/pair`; returns the session ID internally to the browser.
+- Shows pending peers in the Android UI and allows explicit host approval. The browser polls approval status so users do not re-enter the code.
 - Applies a basic per-remote-address pairing-attempt limit.
 - Accepts an SDP offer from an already approved browser peer at `POST /api/v1/session/{sessionId}/webrtc/offer`.
 - Uses the prefixed Android WebRTC library to create an answer and gather LAN ICE candidates; no STUN/TURN servers are configured.
@@ -41,8 +41,8 @@ The GitHub Actions Android job performs these steps automatically.
 2. In LocalDrop, select **Receive → Start receiving**.
 3. Note the full address displayed in the active session, for example `http://192.168.1.25:8765`.
 4. Enter that exact address in the computer browser. The LocalDrop web app should load directly from the phone.
-5. The browser host-address field should be pre-filled from the page origin. Enter the session ID and pairing code shown on Android, then request pairing.
-6. Approve the browser on Android and continue with the prototype identity-check flow.
+5. The browser host-address field should be pre-filled from the page origin. Enter only the six-digit pairing code shown on Android and select Connect.
+6. Approve the pending browser on Android. The browser should detect approval automatically; no session UUID is required.
 
 Do not start Vite separately for this test. Vite is only for web development; normal PC testing should use the web UI embedded in the Android APK.
 
