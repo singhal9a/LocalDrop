@@ -71,7 +71,7 @@ LocalDrop is a local-network transfer tool, not a messaging service. Android can
 Add Android peer discovery and the same authenticated peer protocol over LAN.
 
 ### M3 — Fallback connectivity
-Add Android Wi-Fi Direct / hotspot flow with capability detection and clear manual join instructions for unsupported desktop cases.
+Add Android Wi-Fi Direct / hotspot flow with capability detection and clear manual join instructions. The fallback must not promise universal Windows/Linux compatibility.
 
 ### M4 — UX, recovery, and compatibility
 Complete the Send / Receive UI, transfer history, interruption recovery/resume, and the tested Android/browser compatibility matrix.
@@ -79,5 +79,3 @@ Complete the Send / Receive UI, transfer history, interruption recovery/resume, 
 ### Later / optional — Browser host
 Consider browser-hosted signalling only if it adds real value without weakening the local-only trust model.
 
-### Archived fallback note
-The fallback architecture must detect Android OS/OEM capabilities and must not promise universal Windows/Linux compatibility.
