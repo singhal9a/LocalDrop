@@ -1,6 +1,6 @@
 # Android app
 
-The current Android app is an early LAN-host and WebRTC-signalling prototype. It is not yet a usable file-transfer app and has not been validated with a browser on a physical device.
+The current Android app is an early LAN-host and WebRTC-signalling prototype. It is not yet a usable file-transfer app and has not been validated with a browser on a physical device. The compiled browser UI is packaged in the APK and served by the phone at the root LAN URL.
 
 ## Requirements
 
@@ -10,9 +10,23 @@ The current Android app is an early LAN-host and WebRTC-signalling prototype. It
 
 Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35, or use the repository's GitHub Actions workflow to build the debug APK.
 
+The APK build must include the browser bundle. Before building locally, run:
+
+```bash
+cd web
+npm install
+npm run build
+mkdir -p ../android/app/src/main/assets/web
+cp -R dist/. ../android/app/src/main/assets/web/
+```
+
+The GitHub Actions Android job performs these steps automatically.
+
 ## Implemented prototype scaffold
 
 - Starts a foreground service hosting a Ktor CIO server on port `8765`.
+- Serves the compiled React browser UI from `GET /` and its JavaScript/CSS assets from `/assets/*`; the computer opens the same address shown on Android.
+- Provides visible Send and Receive choices; Receive can start the current Android-hosted pairing session, while Send is explicitly marked as not yet implemented.
 - Creates a 10-minute session with a session ID and six-digit pairing code.
 - Accepts browser pairing requests at `POST /api/v1/session/{sessionId}/pair`.
 - Shows pending peers in the Android UI and allows explicit host approval.
@@ -20,6 +34,17 @@ Open the `android/` directory in Android Studio with JDK 17 and Android SDK 35, 
 - Accepts an SDP offer from an already approved browser peer at `POST /api/v1/session/{sessionId}/webrtc/offer`.
 - Uses the prefixed Android WebRTC library to create an answer and gather LAN ICE candidates; no STUN/TURN servers are configured.
 - Derives a safety number from the session nonce, peer roles, and SDP DTLS fingerprints, then displays it in the Android peer list.
+
+## Open the PC browser page
+
+1. Connect the Android phone and computer to the same Wi-Fi network.
+2. In LocalDrop, select **Receive → Start receiving**.
+3. Note the full address displayed in the active session, for example `http://192.168.1.25:8765`.
+4. Enter that exact address in the computer browser. The LocalDrop web app should load directly from the phone.
+5. The browser host-address field should be pre-filled from the page origin. Enter the session ID and pairing code shown on Android, then request pairing.
+6. Approve the browser on Android and continue with the prototype identity-check flow.
+
+Do not start Vite separately for this test. Vite is only for web development; normal PC testing should use the web UI embedded in the Android APK.
 
 ## What is not implemented or verified
 
