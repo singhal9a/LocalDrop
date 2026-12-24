@@ -4,6 +4,8 @@
 
 ## Test setup
 
+For update-install tests, use the APK signed with the persistent certificate described in [release signing](release-signing.md). Until that key is configured in GitHub Actions, the workflow intentionally does not publish an APK artifact. The first persistent-key APK requires one uninstall/reinstall migration from the earlier ephemeral-signed prototype.
+
 - One Android phone with the latest debug APK.
 - One Windows/Linux computer with a modern browser (start with Chrome/Chromium).
 - Both devices connected to the same ordinary home Wi-Fi network.
@@ -16,7 +18,7 @@ Before installing:
 - GitHub Actions browser test and production build pass.
 - Android unit tests and debug APK assembly pass.
 - Android build job verifies `android/app/src/main/assets/web/index.html` exists after copying the production browser bundle.
-- APK artifact is present and corresponds to the latest successful workflow run.
+- ABI-specific APK artifact is present, signed with the persistent key, and corresponds to the latest successful workflow run. Use the `arm64` artifact on most modern phones.
 
 ## Stage 1 — Android visual and navigation check
 
