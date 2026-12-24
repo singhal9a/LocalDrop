@@ -13,6 +13,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import livekit.org.webrtc.DataChannel
 import livekit.org.webrtc.MediaConstraints
@@ -46,7 +47,11 @@ class WebRtcHostPeer private constructor(
 ) {
     companion object {
         private const val ICE_TIMEOUT_MS = 15_000L
-        private const val MAX_FILE_BYTES = 1L * 1024L * 1024L * 1024L
+        private const val TRANSFER_PROTOCOL_VERSION = 1
+            private const val MAX_FILE_BYTES = 1L * 1024L * 1024L * 1024L
+        private const val MAX_CHUNK_BYTES = 64 * 1024
+        private const val DATA_CHANNEL_LABEL = "localdrop-v1"
+        private const val TRANSFER_PROTOCOL_VERSION = 1
         @Volatile private var factory: PeerConnectionFactory? = null
 
         private fun factory(context: Context): PeerConnectionFactory {
@@ -80,7 +85,12 @@ class WebRtcHostPeer private constructor(
                 override fun onAddStream(stream: livekit.org.webrtc.MediaStream?) {}
                 override fun onRemoveStream(stream: livekit.org.webrtc.MediaStream?) {}
                 override fun onDataChannel(channel: DataChannel?) {
-                    if (channel != null) hostPeer.attachDataChannel(channel)
+                    if (channel == null) return
+                    if (channel.label() == DATA_CHANNEL_LABEL) {
+                        hostPeer.attachDataChannel(channel)
+                    } else {
+                        channel.close()
+                    }
                 }
                 override fun onRenegotiationNeeded() {}
                 override fun onAddTrack(receiver: livekit.org.webrtc.RtpReceiver?, streams: Array<out livekit.org.webrtc.MediaStream>?) {}
@@ -146,7 +156,22 @@ class WebRtcHostPeer private constructor(
         dataChannel = channel
         channel.registerObserver(object : DataChannel.Observer {
             override fun onBufferedAmountChange(previousAmount: Long) {}
-            override fun onStateChange() {}
+            override fun onStateChange() {
+                if (channel.state() == DataChannel.State.CLOSED) {
+                    runCatching {
+                        worker.execute {
+                            pendingOffer?.let { offer ->
+                                pendingOffer = null
+                                onTransferUpdate(FileTransferProgress(
+                                    offer.transferId, 0, "failed",
+                                    error = "The direct connection closed before the file was accepted."
+                                ))
+                            }
+                            failActive("The direct connection closed during the transfer.")
+                        }
+                    }
+                }
+            }
             override fun onMessage(buffer: DataChannel.Buffer?) {
                 if (buffer == null) return
                 val binary = buffer.binary
@@ -167,6 +192,14 @@ class WebRtcHostPeer private constructor(
                 sendControl("transfer-failed", transferId, reason = "Another transfer is already active.")
                 return@execute
             }
+            if (dataChannel?.state() != DataChannel.State.OPEN) {
+                pendingOffer = null
+                onTransferUpdate(FileTransferProgress(
+                    transferId, 0, "failed",
+                    error = "The direct connection is no longer open. Reconnect and try again."
+                ))
+                return@execute
+            }
             if (context.cacheDir.usableSpace < offer.size + (2L * 1024L * 1024L)) {
                 sendControl("transfer-failed", transferId, reason = "Not enough temporary storage on this phone.")
                 pendingOffer = null
@@ -177,8 +210,18 @@ class WebRtcHostPeer private constructor(
                 val temp = File.createTempFile("localdrop-", ".part", context.cacheDir)
                 val output = FileOutputStream(temp)
                 activeReceive = ActiveReceive(offer, temp, output, MessageDigest.getInstance("SHA-256"))
+                if (!sendControl("transfer-accepted", transferId)) {
+                    activeReceive = null
+                    runCatching { output.close() }
+                    temp.delete()
+                    pendingOffer = null
+                    onTransferUpdate(FileTransferProgress(
+                        transferId, 0, "failed",
+                        error = "Could not acknowledge the file acceptance to the computer."
+                    ))
+                    return@execute
+                }
                 pendingOffer = null
-                sendControl("transfer-accepted", transferId)
                 onTransferUpdate(FileTransferProgress(transferId, 0, "receiving"))
             } catch (error: Throwable) {
                 pendingOffer = null
@@ -199,6 +242,15 @@ class WebRtcHostPeer private constructor(
     private fun handleControl(message: String) {
         val obj = runCatching { Json.parseToJsonElement(message).jsonObject }.getOrNull() ?: return
         val type = obj["type"]?.jsonPrimitive?.contentOrNull ?: return
+        if (type == "sender-hello") {
+            val protocolVersion = obj["protocolVersion"]?.jsonPrimitive?.intOrNull
+            if (protocolVersion != TRANSFER_PROTOCOL_VERSION) {
+                sendControl("protocol-error", reason = "Unsupported file-transfer protocol version.")
+            } else {
+                sendControl("receiver-ready", protocolVersion = TRANSFER_PROTOCOL_VERSION)
+            }
+            return
+        }
         val transferId = obj["transferId"]?.jsonPrimitive?.contentOrNull ?: return
         when (type) {
             "transfer-offer" -> {
@@ -217,6 +269,13 @@ class WebRtcHostPeer private constructor(
                 }
                 pendingOffer = offer
                 onTransferOffer(offer)
+                if (!sendControl("transfer-offer-received", transferId)) {
+                    pendingOffer = null
+                    onTransferUpdate(FileTransferProgress(
+                        transferId, 0, "failed",
+                        error = "Android received the offer but could not acknowledge it to the computer."
+                    ))
+                }
             }
             "transfer-finish" -> finishTransfer(transferId)
             "transfer-cancel" -> cancelTransfer(transferId)
@@ -225,6 +284,10 @@ class WebRtcHostPeer private constructor(
 
     private fun handleChunk(bytes: ByteArray) {
         val active = activeReceive ?: return
+        if (bytes.isEmpty() || bytes.size > MAX_CHUNK_BYTES) {
+            failActive("The sender used an invalid file chunk size.")
+            return
+        }
         if (active.received + bytes.size > active.offer.size) {
             failActive("Received more data than the sender declared.")
             return
@@ -320,14 +383,24 @@ class WebRtcHostPeer private constructor(
         .trim()
         .ifBlank { "received-file" }
 
-    private fun sendControl(type: String, transferId: String, reason: String? = null, savedTo: String? = null) {
+    private fun sendControl(
+        type: String,
+        transferId: String? = null,
+        reason: String? = null,
+        savedTo: String? = null,
+        protocolVersion: Int? = null
+    ): Boolean {
+        val channel = dataChannel ?: return false
+        if (channel.state() != DataChannel.State.OPEN) return false
         val payload = buildJsonObject {
             put("type", type)
-            put("transferId", transferId)
+            transferId?.let { put("transferId", it) }
             reason?.let { put("reason", it) }
             savedTo?.let { put("savedTo", it) }
+            protocolVersion?.let { put("protocolVersion", it) }
         }.toString().toByteArray(StandardCharsets.UTF_8)
-        dataChannel?.send(DataChannel.Buffer(ByteBuffer.wrap(payload), false))
+        return runCatching { channel.send(DataChannel.Buffer(ByteBuffer.wrap(payload), false)) }
+            .getOrDefault(false)
     }
 
     fun close() {
