@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = LocalDropColorScheme) {
                 LocalDropApp(
-                    startWithSplash = savedInstanceState == null,
+                    startWithSplash = savedInstanceState == null && android.animation.ValueAnimator.areAnimatorsEnabled(),
                     onStart = {
                         ContextCompat.startForegroundService(this, Intent(this, LocalDropService::class.java))
                     },
