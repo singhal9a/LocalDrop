@@ -79,14 +79,15 @@ Only proceed if Stage 3 passes.
 
 1. Pair the Linux/Windows browser with the Android phone and verify the safety number.
 2. Select a small test file in the browser and choose Send.
-3. Confirm Android displays the offered file name and size.
+3. Confirm the browser first reports that the Android receiver is ready, then Android displays the offered file name and size.
 4. Reject one offer and confirm the browser reports rejection without sending file bytes.
 5. Offer the test file again and accept it on Android.
-6. Confirm progress is visible on Android and in the browser.
-7. Confirm the file appears under Downloads/LocalDrop.
-8. Compare source and destination SHA-256 hashes.
-9. Test a zero-byte file and a file above the 1 GiB limit.
-10. Cancel a transfer or stop the Android session mid-transfer; confirm no partial file appears in Downloads.
+6. Confirm the browser reports that Android received the offer before waiting for user approval.
+7. Confirm progress is visible on Android and in the browser.
+8. Confirm the file appears under Downloads/LocalDrop.
+9. Compare source and destination SHA-256 hashes.
+10. Test a zero-byte file and a file above the 1 GiB limit.
+11. Cancel a transfer or stop the Android session mid-transfer; confirm no partial file appears in Downloads.
 
 **Pass:** An unapproved file is never written; only a complete file with a matching size and SHA-256 is published.
 
