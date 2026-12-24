@@ -22,6 +22,7 @@ export default function App() {
   const [sessionId,setSessionId]=useState("");
   const [code,setCode]=useState("");
   const [paired,setPaired]=useState(false);
+  const [pairing,setPairing]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
   const [safetyNumber,setSafetyNumber]=useState("");
   const [peerNumber,setPeerNumber]=useState("");
@@ -46,14 +47,55 @@ export default function App() {
 
   async function pair(){
     const base=host.trim().replace(/\/$/,"");
-    if(!/^https?:\/\//i.test(base)||!sessionId.trim()||!code.trim()){setMessage("Enter the host address, session ID, and pairing code shown on Android.");return;}
+    const pairingCode=code.trim();
+    if(!/^https?:\/\//i.test(base)||!/^\d{6}$/.test(pairingCode)){
+      setMessage("Enter the six-digit pairing code shown on the Android phone.");
+      return;
+    }
+    const peerId=browserPeerId();
+    setPairing(true);
+    setPaired(false);
+    setMessage("Requesting permission from the Android phone…");
     try{
-      const response=await fetch(`${base}/api/v1/session/${encodeURIComponent(sessionId.trim())}/pair`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({peerId:browserPeerId(),pairingCode:code.trim(),deviceName:"Browser device"})});
-      if(!response.ok)throw new Error(`Pairing request failed (${response.status}).`);
-      const result=await response.json() as {status?:string};
-      setPaired(result.status==="approved");
-      setMessage(result.status==="approved"?"Paired. The Android host approved this browser.":"Pairing request sent. Approve this browser on Android, then request pairing again.");
-    }catch(error){setMessage(error instanceof Error?error.message:"Could not reach the Android host. Check that both devices are on the same Wi-Fi.");}
+      const response=await fetch(`${base}/api/v1/pair`,{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({peerId,pairingCode,deviceName:"Browser device"})
+      });
+      const result=await response.json() as {status?:string;sessionId?:string};
+      if(!response.ok){
+        if(response.status===401) throw new Error("That six-digit code is incorrect. Check the code shown on Android.");
+        if(response.status===410) throw new Error("The Android session has expired. Start Receive again on the phone.");
+        throw new Error(`Pairing request failed (${response.status}).`);
+      }
+      if(!result.sessionId) throw new Error("The phone did not return a session. Restart Receive on Android and try again.");
+      setSessionId(result.sessionId);
+      if(result.status==="approved"){
+        setPaired(true);
+        setMessage("Approved by Android. You can now establish the direct connection.");
+        return;
+      }
+      setMessage("Request sent. Approve this browser on Android; LocalDrop will detect approval automatically. You do not need to enter the code again.");
+      for(let attempt=0;attempt<120;attempt++){
+        await new Promise(resolve=>window.setTimeout(resolve,1000));
+        const statusResponse=await fetch(
+          `${base}/api/v1/session/${encodeURIComponent(result.sessionId)}/peer/${encodeURIComponent(peerId)}/status`
+        );
+        if(statusResponse.status===410) throw new Error("The Android session expired while waiting for approval. Start Receive again.");
+        if(!statusResponse.ok) throw new Error(`Could not check approval status (${statusResponse.status}).`);
+        const peerStatus=await statusResponse.json() as {status?:string};
+        if(peerStatus.status==="approved"){
+          setPaired(true);
+          setMessage("Approved by Android. You can now establish the direct connection.");
+          return;
+        }
+      }
+      setMessage("Still waiting for Android approval. The request is retained; approve it on the phone without re-entering the code.");
+    }catch(error){
+      setMessage(error instanceof Error?error.message:"Could not reach the Android phone. Check that both devices are on the same Wi-Fi.");
+    }finally{
+      setPairing(false);
+    }
   }
 
   async function establishSecureChannel(){
@@ -123,10 +165,10 @@ export default function App() {
       </button>
     </section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>{mode==="send"?"Connect to send":"Connect to receive"}</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
-      <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="Phone address (filled automatically)"/><small className="field-hint">When this page is opened from your phone's LocalDrop address, this is filled automatically.</small></label>
-      <label>Session ID<input value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="Session ID from the host"/></label>
-      <label>Pairing code<input value={code} onChange={e=>setCode(e.target.value)} placeholder="Code shown on the host" inputMode="numeric" autoComplete="one-time-code"/></label>
-      <button className="primary" onClick={pair}>Request pairing <span>→</span></button><p className="notice" role="status">{message}</p>
+      <label>Android phone<input value={host} onChange={e=>setHost(e.target.value)} placeholder="Phone address (filled automatically)"/><small className="field-hint">This is normally filled in automatically because the page is served by your phone.</small></label>
+      <label>Six-digit pairing code<input value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="123456" inputMode="numeric" autoComplete="one-time-code" maxLength={6}/></label>
+      <button className="primary" onClick={pair} disabled={pairing||paired}>{pairing?"Waiting for phone approval…":paired?"Phone approved":"Connect"} <span>→</span></button><p className="notice" role="status">{message}</p>
+      <p className="footnote">Only the six-digit code is needed. The session ID is exchanged automatically.</p>
     </section>
     {paired&&<section className="panel"><div className="panel-heading"><div><p className="eyebrow">02 / VERIFY</p><h2>Authenticate this device</h2></div><span className={identityVerified?"status online":"status"}>{identityVerified?"Verified":"Not verified"}</span></div>
       {!safetyNumber?<button className="primary" onClick={establishSecureChannel}>Establish direct connection <span>→</span></button>:<><p className="notice">Compare this number with the Android host. Do not continue if any digit differs.</p><p className="safety-number">{safetyNumber}</p><label>Enter the number shown on Android<input value={peerNumber} onChange={e=>setPeerNumber(e.target.value)} placeholder="0000 0000" inputMode="numeric" autoComplete="off"/></label><button className="primary" onClick={confirmIdentity} disabled={identityVerified}>Confirm matching number</button></>}
