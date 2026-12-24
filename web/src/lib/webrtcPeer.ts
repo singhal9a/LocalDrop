@@ -129,6 +129,11 @@ export class VerifiedLocalDropChannel {
     return () => this.channel.removeEventListener("message", listener);
   }
 
+  onClose(handler: () => void): () => void {
+    this.channel.addEventListener("close", handler);
+    return () => this.channel.removeEventListener("close", handler);
+  }
+
   close(): void {
     this.onIdentityFailure();
   }
