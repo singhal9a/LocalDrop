@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocalDropOffer, type VerifiedLocalDropChannel } from "./lib/webrtcPeer";
+import { sendFileToAndroid, type TransferProgress } from "./lib/fileTransfer";
 
 type BrowserMode = "send" | "receive";
 const formatBytes = (n:number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : n < 1073741824 ? `${(n/1048576).toFixed(1)} MB` : `${(n/1073741824).toFixed(2)} GB`;
@@ -24,6 +25,9 @@ export default function App() {
   const [paired,setPaired]=useState(false);
   const [pairing,setPairing]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
+  const [transferBusy,setTransferBusy]=useState(false);
+  const [transferProgress,setTransferProgress]=useState<TransferProgress|null>(null);
+  const [transferStatus,setTransferStatus]=useState("");
   const [safetyNumber,setSafetyNumber]=useState("");
   const [peerNumber,setPeerNumber]=useState("");
   const [identityVerified,setIdentityVerified]=useState(false);
@@ -134,17 +138,37 @@ export default function App() {
       if(!channelRef.current)throw new Error("No negotiated peer connection.");
       channelRef.current.confirmPeerSafetyNumber(peerNumber);
       setIdentityVerified(true);
-      setMessage("Safety number matched. Identity comparison complete; file transfer is still disabled in this prototype.");
+      setMessage("Safety number matched. The direct channel is ready; approve each incoming file on Android.");
     }catch(error){setMessage(error instanceof Error?error.message:"Safety number comparison failed.");}
   }
-  function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);}
+  function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);setTransferStatus("");setTransferProgress(null);}
+
+  async function sendSelectedFiles(){
+    const channel=channelRef.current;
+    if(!channel||!identityVerified){setMessage("Connect and verify the safety number before sending.");return;}
+    if(files.length===0)return;
+    setTransferBusy(true);setTransferStatus("");
+    try{
+      for(const file of files){
+        const destination=await sendFileToAndroid(channel,file,progress=>{
+          setTransferProgress(progress);
+          const percent=progress.totalBytes===0?100:Math.round(progress.sentBytes/progress.totalBytes*100);
+          const label=progress.phase==="hashing"?"Preparing file checksum…":progress.phase==="waiting-approval"?"Waiting for approval on Android…":progress.phase==="sending"?`Sending ${percent}%`:progress.phase==="verifying"?"Verifying file on Android…":"Transfer complete";
+          setTransferStatus(`${file.name}: ${label}`);
+        });
+        setTransferStatus(`${file.name} saved on phone (${destination}).`);
+      }
+      setFiles([]);setMessage("All selected files were transferred and verified.");
+    }catch(error){setTransferStatus(error instanceof Error?error.message:"File transfer failed.");}
+    finally{setTransferBusy(false);}
+  }
 
   return <>
     {showSplash&&<div className={`splash-screen${splashLeaving?" splash-leaving":""}`} role="dialog" aria-modal="true" aria-label="LocalDrop launch screen">
       <div className="splash-art" aria-hidden="true">
         <span className="splash-orbit splash-orbit-one"/>
         <span className="splash-orbit splash-orbit-two"/>
-        <span className="splash-mark">L<span className="splash-sun"/></span>
+        <img className="splash-mark-image" src="/localdrop-icon.svg" alt="" />
       </div>
       <div className="splash-wordmark">LocalDrop</div>
       <p className="splash-tagline">A little closer. A little simpler.</p>
@@ -152,20 +176,20 @@ export default function App() {
       <button className="splash-skip" onClick={()=>setShowSplash(false)}>Skip intro</button>
     </div>}
     <main className="shell">
-    <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><span className="brand-mark">L<span/></span> LocalDrop</a><span className="privacy"><i/> LAN PROTOTYPE</span></header>
-    <section className="hero"><p className="eyebrow">MADE FOR NEARBY SHARING</p><h1>Share nearby.<br/><em>Stay in control.</em></h1><p className="intro">Connect devices on your local Wi-Fi. No desktop app is needed for the browser experience. File transfer is not enabled in this preview yet.</p><div className="hero-accent"><span/> Soft by nature. Local by design.</div></section>
+    <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><img className="brand-mark-icon" src="/localdrop-icon.svg" alt="" /> LocalDrop</a><span className="privacy"><i/> LAN PROTOTYPE</span></header>
+    <section className="hero"><p className="eyebrow">MADE FOR NEARBY SHARING</p><h1>Share nearby.<br/><em>Stay in control.</em></h1><p className="intro">Connect devices on your local Wi-Fi and transfer files directly over the encrypted peer connection. No desktop app or cloud file relay is used.</p><div className="hero-accent"><span/> Soft by nature. Local by design.</div></section>
     <section className="mode-grid" aria-label="Choose transfer direction">
       <button type="button" className={`mode-card${mode==="send"?" selected":""}`} onClick={()=>setMode("send")} aria-pressed={mode==="send"}>
         <span className="mode-icon">↑</span>
         <strong>Send to phone</strong>
         <small>Choose files on this computer</small>
-        <span className="mode-state">Preview · transfer not enabled</span>
+        <span className="mode-state">Browser → Android</span>
       </button>
       <button type="button" className={`mode-card${mode==="receive"?" selected":""}`} onClick={()=>setMode("receive")} aria-pressed={mode==="receive"}>
         <span className="mode-icon">↓</span>
         <strong>Receive from phone</strong>
         <small>Prepare this computer to receive</small>
-        <span className="mode-state">Preview · transfer not enabled</span>
+        <span className="mode-state">Android → Browser · next milestone</span>
       </button>
     </section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>{mode==="send"?"Connect to send":"Connect to receive"}</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
@@ -177,13 +201,15 @@ export default function App() {
     {paired&&<section className="panel"><div className="panel-heading"><div><p className="eyebrow">02 / VERIFY</p><h2>Authenticate this device</h2></div><span className={identityVerified?"status online":"status"}>{identityVerified?"Verified":"Not verified"}</span></div>
       {!safetyNumber?<button className="primary" onClick={()=>establishSecureChannel()}>Establish direct connection <span>→</span></button>:<><p className="notice">Compare this number with the Android host. Do not continue if any digit differs.</p><p className="safety-number">{safetyNumber}</p><label>Enter the number shown on Android<input value={peerNumber} onChange={e=>setPeerNumber(e.target.value)} placeholder="0000 0000" inputMode="numeric" autoComplete="off"/></label><button className="primary" onClick={confirmIdentity} disabled={identityVerified}>Confirm matching number</button></>}
     </section>}
-    {mode==="send" ? <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / SEND</p><h2>Choose files from this computer</h2></div><span className="muted">Preview only</span></div>
-      <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Selection stays local. Sending is not available in this prototype.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
+    {mode==="send" ? <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / SEND</p><h2>Choose files from this computer</h2></div><span className={identityVerified?"status online":"status"}>{identityVerified?"Ready to send":"Verify first"}</span></div>
+      <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Files stay on this computer until you send them. Each file needs approval on Android.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
       {files.length>0&&<div className="file-summary"><strong>{files.length} file(s) selected</strong><span>{formatBytes(totalBytes)}</span></div>}
       {files.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · selected</small></div>)}
-      <button className="secondary" disabled>File transfer is not available yet</button>
-    </section> : <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / RECEIVE</p><h2>Receive files on this computer</h2></div><span className="muted">Coming soon</span></div>
-      <div className="receive-preview"><span className="receive-preview-icon">↓</span><strong>Ready when receiving is implemented</strong><p>This mode is reserved for receiving files sent from your Android phone. The current prototype can pair and negotiate a connection, but it cannot transfer file data yet.</p></div>
+      {transferProgress&&<div className="transfer-progress"><div className="file-summary"><strong>{transferProgress.fileName}</strong><span>{transferProgress.totalBytes===0?100:Math.round(transferProgress.sentBytes/transferProgress.totalBytes*100)}%</span></div><div className="progress-track"><div className="progress-fill" style={{width:`${transferProgress.totalBytes===0?100:Math.round(transferProgress.sentBytes/transferProgress.totalBytes*100)}%`}}/></div></div>}
+      {transferStatus&&<p className="notice" role="status">{transferStatus}</p>}
+      <button className="primary" onClick={sendSelectedFiles} disabled={!identityVerified||files.length===0||transferBusy}>{transferBusy?"Transferring…":`Send ${files.length||""} file(s) to phone`} <span>↑</span></button>
+    </section> : <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / RECEIVE</p><h2>Receive files on this computer</h2></div><span className="muted">Next milestone</span></div>
+      <div className="receive-preview"><span className="receive-preview-icon">↓</span><strong>Phone-to-computer transfer is next</strong><p>The direct connection is established. The next milestone adds Android file selection, browser-side approval, and saving received files on this computer.</p></div>
     </section>}
     <footer><span>LocalDrop · Early preview</span><span>Created by Ankit Singhal</span></footer>
     </main>
