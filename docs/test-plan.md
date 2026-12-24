@@ -58,7 +58,7 @@ If the root page fails but the health endpoint responds, suspect a missing or in
 2. Enter only the six-digit pairing code and select Connect.
 3. Confirm Android displays a pending browser peer.
 4. Approve the peer on Android.
-5. Confirm the browser detects approval automatically and enables the direct-connection step. Do not re-enter the code.
+5. Confirm the browser detects approval automatically and starts direct WebRTC negotiation. Do not re-enter the code or press a second connect button.
 6. Try an incorrect six-digit code and an expired Android session; both should be rejected with clear messages.
 7. Stop the Android receive session and confirm new requests can no longer pair.
 
@@ -68,11 +68,10 @@ If the root page fails but the health endpoint responds, suspect a missing or in
 
 Only proceed if Stage 3 passes.
 
-1. Select Establish direct connection in the browser.
-2. Confirm the browser completes the local offer/answer exchange.
-3. Compare the eight-digit safety number shown in the browser and Android screens.
-4. Enter the exact Android number in the browser and confirm the browser reports the comparison succeeded.
-5. Enter an incorrect number in a fresh session and confirm the browser closes the connection.
+1. After Android approval, confirm the browser automatically completes the local offer/answer exchange. The manual Establish connection button is only a retry path.
+2. Compare the eight-digit safety number shown in the browser and Android screens.
+3. Enter the exact Android number in the browser and confirm the browser reports the comparison succeeded.
+4. Enter an incorrect number in a fresh session and confirm the browser closes the connection.
 
 **Important limitation:** This only tests the current browser-side comparison and Android safety-number display. The Android side does not yet participate in complete mutual confirmation, and physical-device interoperability remains an experimental gate. Do not send confidential files.
 
