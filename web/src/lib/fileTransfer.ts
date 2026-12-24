@@ -102,9 +102,11 @@ function waitForTransferDecision(
     resolvePromise = resolve;
     rejectPromise = reject;
   });
+  let unsubscribeClose = () => {};
   const cleanup = () => {
     window.clearTimeout(timeout);
     unsubscribe();
+    unsubscribeClose();
   };
   const fail = (error: Error) => {
     if (settled) return;
