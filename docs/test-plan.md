@@ -25,7 +25,7 @@ Before installing:
 3. Confirm both **Send** and **Receive** choices are visible.
 4. Confirm Send is clearly marked as coming soon (do not expect Android file sending to work).
 5. Tap **Receive → Start receiving**.
-6. Confirm the phone displays a local URL, session ID, and six-digit pairing code.
+6. Confirm the phone displays a local URL and six-digit pairing code. The long session UUID is internal and should not be needed for normal pairing.
 7. Confirm the active session can be stopped.
 
 **Pass:** Home screen renders without clipping, both modes are obvious, Receive starts a session, and Stop ends it.
@@ -52,15 +52,15 @@ If the root page fails but the health endpoint responds, suspect a missing or in
 
 ## Stage 3 — Pairing and approval scaffold
 
-1. Copy the session ID and pairing code shown on Android into the browser.
-2. Select Request pairing.
+1. Open the browser page from the phone URL; the phone address should already be filled in.
+2. Enter only the six-digit pairing code and select Connect.
 3. Confirm Android displays a pending browser peer.
 4. Approve the peer on Android.
-5. Repeat the pairing request from the browser and confirm the approved state is returned.
-6. Try an incorrect pairing code and an invalid/expired session ID; both should be rejected.
+5. Confirm the browser detects approval automatically and enables the direct-connection step. Do not re-enter the code.
+6. Try an incorrect six-digit code and an expired Android session; both should be rejected with clear messages.
 7. Stop the Android receive session and confirm new requests can no longer pair.
 
-**Pass:** Correct peer requests are visible and require explicit Android approval; invalid credentials and stopped/expired sessions fail.
+**Pass:** The six-digit code is the only pairing credential users enter; approval is automatic after the Android host accepts the request; invalid codes and stopped/expired sessions fail.
 
 ## Stage 4 — WebRTC and safety-number scaffold
 
