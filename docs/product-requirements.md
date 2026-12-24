@@ -30,10 +30,10 @@ For Android-to-Android transfers, either Android device must be able to host the
 
 ## 4. Pairing and peer trust
 
-- Provide QR pairing as the primary easy path, plus manual IP/session/code entry as a fallback.
+- Provide QR pairing as the primary easy path, plus manual local address + six-digit pairing code as a fallback. The long session UUID is exchanged automatically and must not be a user-entered field.
 - Discover nearby Android peers on the LAN where supported; QR/manual entry remains available when discovery is blocked.
 - Show the connecting device clearly and require explicit approval on the receiving/hosting device.
-- Pairing codes are short-lived rendezvous aids, not encryption keys or long-lived bearer credentials.
+- Pairing codes are short-lived rendezvous aids, not encryption keys or long-lived bearer credentials. After host approval, the browser must detect approval automatically without asking the user to submit the code again.
 - Authenticate the negotiated WebRTC DTLS peer identities with the agreed safety-number comparison on both endpoints. A mismatch, rejection, timeout, or failed verification must close the connection.
 - Approval to pair is not blanket approval to receive files. Every incoming transfer requires a separate approval showing filenames, sizes, and source device.
 - Scope authorization to one peer and one session; revoke it when the peer is removed, the session stops, or the session expires.
@@ -70,7 +70,7 @@ The UI should be simple, fast to understand, and familiar to people who have use
 - The production browser UI is bundled inside the Android APK and served from the phone's local HTTP server at its root URL (for example, `http://192.168.x.x:8765/`). No separate development server is required for normal use.
 - No desktop application or browser extension installation.
 - Landing page explains the local-only connection and offers clear **Send to phone** / **Receive from phone** actions.
-- Connect by scanning a QR code where the device/browser supports it, or by entering the host address, session ID, and short-lived code.
+- Connect by scanning a QR code where the device/browser supports it, or by opening the phone-served page and entering only the six-digit short-lived code. Session IDs are exchanged automatically.
 - Sending flow supports drag-and-drop and multi-file selection, selected-file review, and transfer progress.
 - Receiving flow allows explicit acceptance and normal browser downloads; multi-file/folder constraints must be explained.
 - Make connection, identity verification, receiver approval, transfer, completion, and error states visually distinct.
