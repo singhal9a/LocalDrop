@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocalDropOffer, type VerifiedLocalDropChannel } from "./lib/webrtcPeer";
 
-type Transfer = { name: string; size: number };
 type BrowserMode = "send" | "receive";
 const formatBytes = (n:number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n/1024).toFixed(1)} KB` : n < 1073741824 ? `${(n/1048576).toFixed(1)} MB` : `${(n/1073741824).toFixed(2)} GB`;
 
@@ -24,7 +23,6 @@ export default function App() {
   const [code,setCode]=useState("");
   const [paired,setPaired]=useState(false);
   const [files,setFiles]=useState<File[]>([]);
-  const [transfers,setTransfers]=useState<Transfer[]>([]);
   const [safetyNumber,setSafetyNumber]=useState("");
   const [peerNumber,setPeerNumber]=useState("");
   const [identityVerified,setIdentityVerified]=useState(false);
@@ -94,7 +92,6 @@ export default function App() {
     }catch(error){setMessage(error instanceof Error?error.message:"Safety number comparison failed.");}
   }
   function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);}
-  function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Sending remains disabled until authenticated encryption and the transfer endpoint are implemented.");}
 
   return <>
     {showSplash&&<div className={`splash-screen${splashLeaving?" splash-leaving":""}`} role="dialog" aria-modal="true" aria-label="LocalDrop launch screen">
@@ -137,7 +134,7 @@ export default function App() {
     {mode==="send" ? <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / SEND</p><h2>Choose files from this computer</h2></div><span className="muted">Preview only</span></div>
       <label className="dropzone"><span className="upload-icon">↑</span><strong>Choose files from this device</strong><small>Selection stays local. Sending is not available in this prototype.</small><input type="file" multiple onChange={e=>chooseFiles(e.target.files)}/></label>
       {files.length>0&&<div className="file-summary"><strong>{files.length} file(s) selected</strong><span>{formatBytes(totalBytes)}</span></div>}
-      {transfers.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · preview</small></div>)}
+      {files.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · selected</small></div>)}
       <button className="secondary" disabled>File transfer is not available yet</button>
     </section> : <section className="panel"><div className="panel-heading"><div><p className="eyebrow">03 / RECEIVE</p><h2>Receive files on this computer</h2></div><span className="muted">Coming soon</span></div>
       <div className="receive-preview"><span className="receive-preview-icon">↓</span><strong>Ready when receiving is implemented</strong><p>This mode is reserved for receiving files sent from your Android phone. The current prototype can pair and negotiate a connection, but it cannot transfer file data yet.</p></div>
