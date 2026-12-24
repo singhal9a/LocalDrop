@@ -67,6 +67,7 @@ The UI should be simple, fast to understand, and familiar to people who have use
 
 ### Windows/Linux browser
 
+- The production browser UI is bundled inside the Android APK and served from the phone's local HTTP server at its root URL (for example, `http://192.168.x.x:8765/`). No separate development server is required for normal use.
 - No desktop application or browser extension installation.
 - Landing page explains the local-only connection and offers clear **Send to phone** / **Receive from phone** actions.
 - Connect by scanning a QR code where the device/browser supports it, or by entering the host address, session ID, and short-lived code.
@@ -105,6 +106,8 @@ Do not copy ShareMe's underlying implementation blindly. Xiaomi documents a phon
 
 ### M0 — Foundation (current prototype)
 - Android temporary LAN host and pairing approval.
+- Package the production browser UI and its assets inside the Android APK and serve them from the same local address as the pairing API.
+- Show Send and Receive choices on Android and in the browser; explicitly mark the file-transfer actions as unavailable until the transfer protocol is implemented.
 - Browser pairing UI.
 - WebRTC offer/answer signaling and safety-number derivation scaffolding.
 - File transfer remains disabled. HTTP/CORS and physical-device interoperability are not release-ready.
