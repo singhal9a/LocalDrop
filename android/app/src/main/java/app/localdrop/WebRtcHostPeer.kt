@@ -47,8 +47,7 @@ class WebRtcHostPeer private constructor(
 ) {
     companion object {
         private const val ICE_TIMEOUT_MS = 15_000L
-        private const val TRANSFER_PROTOCOL_VERSION = 1
-            private const val MAX_FILE_BYTES = 1L * 1024L * 1024L * 1024L
+        private const val MAX_FILE_BYTES = 1L * 1024L * 1024L * 1024L
         private const val MAX_CHUNK_BYTES = 64 * 1024
         private const val DATA_CHANNEL_LABEL = "localdrop-v1"
         private const val TRANSFER_PROTOCOL_VERSION = 1
