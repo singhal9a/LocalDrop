@@ -27,6 +27,12 @@ data class PeerRequest(val peerId: String, val deviceName: String, val pairingCo
 data class PeerState(val peerId: String, val deviceName: String, val approved: Boolean, val safetyNumber: String? = null)
 
 @Serializable
+data class PairingResponse(val sessionId: String, val peerId: String, val status: String)
+
+@Serializable
+data class PairingStatusResponse(val status: String)
+
+@Serializable
 data class WebRtcOfferRequest(val peerId: String, val sessionNonce: String, val initiatorPeerId: String, val responderPeerId: String, val offerSdp: String)
 
 @Serializable
@@ -127,6 +133,50 @@ object LocalDropServer {
                         call.respond(mapOf("sessionId" to sessionId, "expiresAtEpochMs" to expiresAt))
                     }
                 }
+                // Pairing by the short six-digit code only. The browser already knows
+                // this host from window.location.origin; it does not ask users to type
+                // the long internal session UUID.
+                post("/api/v1/pair") {
+                    if (expired()) {
+                        call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_EXPIRED"))
+                        return@post
+                    }
+                    val remote = call.request.local.remoteHost
+                    val count = attempts.merge(remote, 1) { old, one -> old + one } ?: 1
+                    if (count > 8) {
+                        call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "PAIR_RATE_LIMIT"))
+                        return@post
+                    }
+                    val request = runCatching { call.receive<PeerRequest>() }.getOrNull()
+                    if (request == null || request.peerId.length !in 8..80 ||
+                        request.deviceName.isBlank() || request.deviceName.length > 80) {
+                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_PAIR_REQUEST"))
+                        return@post
+                    }
+                    if (request.pairingCode != pairingCode) {
+                        call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVALID_PAIRING_CODE"))
+                        return@post
+                    }
+                    val peer = registerPeer(request)
+                    call.respond(PairingResponse(
+                        sessionId = sessionId,
+                        peerId = peer.peerId,
+                        status = if (peer.approved) "approved" else "pending"
+                    ))
+                }
+                get("/api/v1/session/{id}/peer/{peerId}/status") {
+                    if (expired() || call.parameters["id"] != sessionId) {
+                        call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_UNAVAILABLE"))
+                        return@get
+                    }
+                    val peerId = call.parameters["peerId"].orEmpty()
+                    val peer = peers[peerId]
+                    if (peer == null) {
+                        call.respond(HttpStatusCode.NotFound, mapOf("error" to "PEER_NOT_FOUND"))
+                    } else {
+                        call.respond(PairingStatusResponse(if (peer.approved) "approved" else "pending"))
+                    }
+                }
                 post("/api/v1/session/{id}/pair") {
                     if (expired() || call.parameters["id"] != sessionId) {
                         call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_UNAVAILABLE"))
@@ -148,14 +198,7 @@ object LocalDropServer {
                         call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "INVALID_PAIRING_CODE"))
                         return@post
                     }
-                    val previous = peers[request.peerId]
-                    val peer = previous ?: PeerState(
-                        peerId = request.peerId,
-                        deviceName = request.deviceName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80).ifBlank { "Nearby browser" },
-                        approved = false
-                    )
-                    peers[request.peerId] = peer
-                    publish()
+                    val peer = registerPeer(request)
                     call.respond(mapOf("status" to if (peer.approved) "approved" else "pending", "peerId" to peer.peerId))
                 }
                 post("/api/v1/session/{id}/webrtc/offer") {
@@ -232,6 +275,19 @@ object LocalDropServer {
     }
 
     private fun expired() = System.currentTimeMillis() > expiresAt
+
+    @Synchronized
+    private fun registerPeer(request: PeerRequest): PeerState {
+        val previous = peers[request.peerId]
+        val peer = previous ?: PeerState(
+            peerId = request.peerId,
+            deviceName = request.deviceName.filter { it.isLetterOrDigit() || it in " ._-" }.take(80).ifBlank { "Nearby browser" },
+            approved = false
+        )
+        peers[request.peerId] = peer
+        publish()
+        return peer
+    }
 
     private fun publish() {
         mutableSnapshot.value = HostSnapshot(
