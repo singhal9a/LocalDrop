@@ -27,6 +27,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build browser UI for Android hosting
+        working-directory: web
+        run: |
+          npm install
+          npm run build
+      - name: Package browser UI inside Android app
+        run: |
+          mkdir -p android/app/src/main/assets/web
+          cp -R web/dist/. android/app/src/main/assets/web/
+          test -s android/app/src/main/assets/web/index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
