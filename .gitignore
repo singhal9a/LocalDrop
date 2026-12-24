@@ -1,0 +1,17 @@
+# Android local builds and signing material
+**/build/
+**/.gradle/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Web build outputs and dependencies
+web/node_modules/
+web/dist/
+
+# Local IDE files
+.idea/
+*.iml
+.DS_Store
