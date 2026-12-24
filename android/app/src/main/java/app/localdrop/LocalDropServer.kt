@@ -96,7 +96,7 @@ object LocalDropServer {
                 }
                 get("/assets/{file}") {
                     val fileName = call.parameters["file"].orEmpty()
-                    if (fileName.isBlank() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\\\")) {
+                    if (fileName.isBlank() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
                         call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_ASSET_PATH"))
                         return@get
                     }
