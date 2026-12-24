@@ -1,0 +1,96 @@
+# LocalDrop prototype test plan
+
+**Purpose:** Validate the packaged Android-hosted browser UI and the current pairing/identity scaffold. This plan does not describe a finished file-transfer test because file-byte transfer is not implemented yet.
+
+## Test setup
+
+- One Android phone with the latest debug APK.
+- One Windows/Linux computer with a modern browser (start with Chrome/Chromium).
+- Both devices connected to the same ordinary home Wi-Fi network.
+- For the initial pass, avoid guest Wi-Fi, VPNs, corporate Wi-Fi, and networks with client isolation.
+- No desktop installation, Vite server, account, or external signalling service is required for the normal test.
+
+## Stage 0 — Build gate
+
+Before installing:
+- GitHub Actions browser test and production build pass.
+- Android unit tests and debug APK assembly pass.
+- Android build job verifies `android/app/src/main/assets/web/index.html` exists after copying the production browser bundle.
+- APK artifact is present and corresponds to the latest successful workflow run.
+
+## Stage 1 — Android visual and navigation check
+
+1. Install and launch LocalDrop.
+2. Confirm the sage/forest/sunshine visual system and launch reveal.
+3. Confirm both **Send** and **Receive** choices are visible.
+4. Confirm Send is clearly marked as coming soon (do not expect Android file sending to work).
+5. Tap **Receive → Start receiving**.
+6. Confirm the phone displays a local URL, session ID, and six-digit pairing code.
+7. Confirm the active session can be stopped.
+
+**Pass:** Home screen renders without clipping, both modes are obvious, Receive starts a session, and Stop ends it.
+
+## Stage 2 — Load the PC browser UI from the phone
+
+1. Keep the Android receive session running.
+2. On the computer, enter the exact URL shown on the phone, including the port and trailing slash if desired. Example: `http://192.168.1.25:8765/`.
+3. Confirm the LocalDrop browser page loads with its sage theme, launch graphic, and **Send to phone** / **Receive from phone** choices.
+4. Confirm the browser host-address field is pre-filled with the phone's URL.
+5. Confirm the browser's JavaScript and CSS assets load (the page should be styled and interactive, not raw HTML).
+6. Confirm the two mode choices switch the preview panel and accurately state that transfer is not yet implemented.
+
+**Pass:** The page is served by the Android app itself. Do not run `npm run dev` or any separate web server during this stage.
+
+### Local service diagnostics
+
+While the session is active:
+- `http://<phone-ip>:8765/` should return the HTML browser app.
+- `http://<phone-ip>:8765/api/v1/health` should return JSON with `status: ok` and `webUi: embedded`.
+- The page's `/assets/...` JavaScript and CSS requests should return successfully.
+
+If the root page fails but the health endpoint responds, suspect a missing or incorrectly packaged web bundle in the installed APK. If neither responds, first check that Receive is still running and that both devices can reach one another on the LAN.
+
+## Stage 3 — Pairing and approval scaffold
+
+1. Copy the session ID and pairing code shown on Android into the browser.
+2. Select Request pairing.
+3. Confirm Android displays a pending browser peer.
+4. Approve the peer on Android.
+5. Repeat the pairing request from the browser and confirm the approved state is returned.
+6. Try an incorrect pairing code and an invalid/expired session ID; both should be rejected.
+7. Stop the Android receive session and confirm new requests can no longer pair.
+
+**Pass:** Correct peer requests are visible and require explicit Android approval; invalid credentials and stopped/expired sessions fail.
+
+## Stage 4 — WebRTC and safety-number scaffold
+
+Only proceed if Stage 3 passes.
+
+1. Select Establish direct connection in the browser.
+2. Confirm the browser completes the local offer/answer exchange.
+3. Compare the eight-digit safety number shown in the browser and Android screens.
+4. Enter the exact Android number in the browser and confirm the browser reports the comparison succeeded.
+5. Enter an incorrect number in a fresh session and confirm the browser closes the connection.
+
+**Important limitation:** This only tests the current browser-side comparison and Android safety-number display. The Android side does not yet participate in complete mutual confirmation, and physical-device interoperability remains an experimental gate. Do not send confidential files.
+
+## Not in scope for this prototype build
+
+- Android-to-PC or PC-to-Android file bytes.
+- Android-to-Android discovery or transfer.
+- QR scanning, category-based file picking, incoming file approval, or transfer queue.
+- Progress, speed, cancellation, retry, resume, or SHA-256 file verification.
+- Hotspot / Wi-Fi Direct fallback.
+- Production security approval. The current signalling server still uses HTTP and permissive CORS.
+
+## Defect report template
+
+Record:
+- APK workflow run URL and installed app version.
+- Android manufacturer/model and Android version.
+- Computer OS and browser/version.
+- Wi-Fi type (home/router, hotspot, guest network) and whether a VPN is active.
+- Exact URL entered (omit session IDs and pairing codes from public reports).
+- Which stage and step failed.
+- Browser error text or HTTP status, plus whether `/api/v1/health` loaded.
+- Screenshot of the screen/error, with pairing code and session ID hidden.
