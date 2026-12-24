@@ -329,47 +329,6 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
                     lineHeight = 18.sp
                 )
             } else {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = LocalDropPalette.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(color = LocalDropPalette.sageLight, shape = RoundedCornerShape(12.dp)) {
-                            Text(
-                                "RECEIVE SESSION",
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                                color = LocalDropPalette.forestDeep,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                        Text("Start a nearby session", color = LocalDropPalette.ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Your phone will host a temporary connection on the current Wi-Fi network.",
-                            color = LocalDropPalette.muted,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp
-                        )
-                        Button(
-                            onClick = onStart,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(15.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = LocalDropPalette.forest,
-                                contentColor = Color.White
-                            )
-                        ) {
-                            Text("Start hosting", fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-            } else {
                 val session = snapshot!!
                 Card(
                     modifier = Modifier.fillMaxWidth(),
