@@ -411,7 +411,7 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
 
             Surface(color = LocalDropPalette.sunshineSoft, shape = RoundedCornerShape(16.dp)) {
                 Text(
-                    "Preview only: file transfer is not enabled yet. Use this build only on a trusted local network.",
+                    "Incoming files require your approval. LocalDrop verifies each file before saving it. Use only a trusted local network.",
                     modifier = Modifier.padding(14.dp),
                     color = LocalDropPalette.warning,
                     fontSize = 11.sp,
