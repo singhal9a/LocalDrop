@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createLocalDropOffer, type VerifiedLocalDropChannel } from "./lib/webrtcPeer";
 
 type Transfer = { name: string; size: number };
@@ -28,6 +28,11 @@ export default function App() {
   const [identityVerified,setIdentityVerified]=useState(false);
   const channelRef=useRef<VerifiedLocalDropChannel|null>(null);
   const [message,setMessage]=useState("Connect to an Android LocalDrop host on the same Wi-Fi network.");
+  const [showSplash,setShowSplash]=useState(true);
+  useEffect(()=>{
+    const splashTimer=window.setTimeout(()=>setShowSplash(false),2200);
+    return ()=>window.clearTimeout(splashTimer);
+  },[]);
   const totalBytes=useMemo(()=>files.reduce((sum,file)=>sum+file.size,0),[files]);
 
   async function pair(){
@@ -80,9 +85,21 @@ export default function App() {
   function chooseFiles(list:FileList|null){setFiles(list?Array.from(list):[]);}
   function prepareFiles(){setTransfers(files.map(file=>({name:file.name,size:file.size})));setMessage("Files are selected locally. Sending remains disabled until authenticated encryption and the transfer endpoint are implemented.");}
 
-  return <main className="shell">
-    <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><span className="brand-mark">L</span> LocalDrop</a><span className="privacy"><i/> No cloud relay</span></header>
-    <section className="hero"><p className="eyebrow">PRIVATE BY DESIGN</p><h1>Your files.<br/><em>Your network.</em></h1><p className="intro">Move files directly between devices on the same Wi-Fi. No account, no upload to a cloud drive.</p></section>
+  return <>
+    {showSplash&&<div className="splash-screen" role="dialog" aria-modal="true" aria-label="LocalDrop launch screen">
+      <div className="splash-art" aria-hidden="true">
+        <span className="splash-orbit splash-orbit-one"/>
+        <span className="splash-orbit splash-orbit-two"/>
+        <span className="splash-mark">L<span className="splash-sun"/></span>
+      </div>
+      <div className="splash-wordmark">LocalDrop</div>
+      <p className="splash-tagline">A little closer. A little simpler.</p>
+      <div className="splash-credit"><span>CREATED BY</span><strong>Ankit Singhal</strong></div>
+      <button className="splash-skip" onClick={()=>setShowSplash(false)}>Skip intro</button>
+    </div>}
+    <main className="shell">
+    <header className="topbar"><a className="brand" href="#" aria-label="LocalDrop home"><span className="brand-mark">L<span/></span> LocalDrop</a><span className="privacy"><i/> LAN PROTOTYPE</span></header>
+    <section className="hero"><p className="eyebrow">MADE FOR NEARBY SHARING</p><h1>Share nearby.<br/><em>Stay in control.</em></h1><p className="intro">Connect devices on your local Wi-Fi. No desktop app is needed for the browser experience. File transfer is not enabled in this preview yet.</p><div className="hero-accent"><span/> Soft by nature. Local by design.</div></section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">01 / CONNECT</p><h2>Join a nearby device</h2></div><span className={paired?"status online":"status"}>{paired?"Paired":"Not connected"}</span></div>
       <label>Android host address<input value={host} onChange={e=>setHost(e.target.value)} placeholder="http://192.168.1.10:8765"/></label>
       <label>Session ID<input value={sessionId} onChange={e=>setSessionId(e.target.value)} placeholder="Session ID from the host"/></label>
@@ -98,6 +115,7 @@ export default function App() {
       {transfers.map((file,index)=><div className="file-row" key={file.name+index}><span>{file.name}</span><small>{formatBytes(file.size)} · ready</small></div>)}
       <button className="secondary" disabled={!identityVerified||files.length===0} onClick={prepareFiles}>Prepare selected files</button>{!paired&&<p className="footnote">Pairing, host approval, and safety-number comparison are required. File transfer is not enabled yet.</p>}
     </section>
-    <footer><span>LocalDrop · Early preview</span><span>Direct device-to-device transfer</span></footer>
-  </main>;
+    <footer><span>LocalDrop · Early preview</span><span>Created by Ankit Singhal</span></footer>
+    </main>
+  </>;
 }
