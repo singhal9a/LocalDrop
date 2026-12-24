@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/android-lan-host]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+      ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+      ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build browser UI for Android hosting
+        working-directory: web
+        run: |
+          npm install
+          npm run build
+      - name: Package browser UI inside Android app
+        run: |
+          mkdir -p android/app/src/main/assets/web
+          cp -R web/dist/. android/app/src/main/assets/web/
+          test -s android/app/src/main/assets/web/index.html
+      - name: Prepare stable app signing key
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_SIGNING_STORE_PASSWORD != '' && env.ANDROID_SIGNING_KEY_ALIAS != '' && env.ANDROID_SIGNING_KEY_PASSWORD != '' }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/localdrop-distribution.p12"
+          echo "ANDROID_SIGNING_KEYSTORE=$RUNNER_TEMP/localdrop-distribution.p12" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Test and assemble device-specific APKs
+        run: >-
+          gradle -p android
+          -PversionCode=${{ github.run_number }}
+          -PversionName=0.2.${{ github.run_number }}
+          testDebugUnitTest assembleDebug assembleRelease
+      - name: Report APK variant sizes
+        run: |
+          echo "### Android APK sizes" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload arm64 debug APK (stable signature)
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_SIGNING_STORE_PASSWORD != '' && env.ANDROID_SIGNING_KEY_ALIAS != '' && env.ANDROID_SIGNING_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalDrop-arm64-debug
+          path: android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload 32-bit ARM debug APK (stable signature)
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_SIGNING_STORE_PASSWORD != '' && env.ANDROID_SIGNING_KEY_ALIAS != '' && env.ANDROID_SIGNING_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalDrop-armeabi-v7a-debug
+          path: android/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Explain missing stable signing configuration
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 == '' || env.ANDROID_SIGNING_STORE_PASSWORD == '' || env.ANDROID_SIGNING_KEY_ALIAS == '' || env.ANDROID_SIGNING_KEY_PASSWORD == '' }}
+        run: |
+          echo "::warning::Build succeeded, but no installable APK artifact was uploaded."
+          echo "::warning::Configure all four Android signing repository secrets as documented in docs/release-signing.md."
