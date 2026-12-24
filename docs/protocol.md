@@ -1,6 +1,6 @@
 # LocalDrop LAN protocol (development draft)
 
-This document separates the implemented development pairing API from the proposed WebRTC data-plane protocol.
+This document distinguishes the implemented development pairing/signalling scaffold from the not-yet-implemented file-transfer protocol.
 
 ## Current implementation: development only
 
@@ -8,7 +8,10 @@ This document separates the implemented development pairing API from the propose
 - `GET /api/v1/session` returns the session ID and expiry.
 - `POST /api/v1/session/{sessionId}/pair` submits a browser peer ID, display name, and six-digit pairing code.
 - The Android UI is the only implemented peer-approval surface. There is no remote approval endpoint.
-- SDP/ICE signaling routes and file-byte endpoints are not implemented.
+- After Android host approval, `POST /api/v1/session/{sessionId}/webrtc/offer` accepts a browser SDP offer, session nonce, and role-bound peer IDs. Android creates a WebRTC answer and returns the answer SDP and derived safety number.
+- The Android peer connection registers a DataChannel observer, but does not process application messages or file bytes. The browser gates its own application sends/message delivery until the user confirms the Android safety number.
+- Real Android/browser connectivity and matching safety-number behavior have not been validated together on physical devices. The current UI does not implement a mutual two-endpoint confirmation protocol.
+- No file-byte endpoint or working file-transfer protocol is implemented.
 - CORS is currently permissive for local browser development.
 
 **Do not use this endpoint on an untrusted network, for confidential transfers, or expose port 8765 to the public internet.** The six-digit code is a development pairing convenience, not a cryptographic transport credential. HTTP permits a LAN observer or active attacker to read or alter pairing traffic.
@@ -43,9 +46,9 @@ Response while awaiting host approval:
 
 A repeated request from the same browser peer ID returns `approved` after the host approves it.
 
-## Proposed WebRTC signaling protocol (not implemented)
+## DataChannel file-transfer protocol (proposed; not implemented)
 
-The next prototype uses WebRTC DataChannels for file bytes. Local HTTP signaling exchanges only the information needed to establish the direct peer connection:
+After the direct connection and endpoint identity checks are proven, WebRTC DataChannels are intended to carry file bytes. Local HTTP signalling must exchange only the information needed to establish the direct peer connection:
 
 - Session ID and a random 128-bit session nonce.
 - Initiator and responder peer IDs with fixed roles.
@@ -67,7 +70,7 @@ responder peer ID
 answer SHA-256 fingerprint
 ```
 
-The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` implement LAN-only offer/answer negotiation and gate browser application sends/message delivery until the user confirms the displayed safety number. The React UI now posts its gathered SDP offer to `POST /api/v1/session/{sessionId}/webrtc/offer` after Android peer approval. Android creates an answer using the prefixed `io.github.webrtc-sdk:android-prefixed:150.7871.10` library, gathers LAN ICE candidates, derives the same safety number in `WebRtcIdentity.kt`, and displays it beside the approved peer in the Android UI. No STUN/TURN servers are configured. The native DataChannel is currently observed but does not process application messages; no file transfer is implemented. The browser UI and Android native peer-connection path have not yet been built or exercised together on physical devices. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
+The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPeer.ts` create a LAN-only offer and derive a safety number. The React UI posts its gathered SDP offer to `POST /api/v1/session/{sessionId}/webrtc/offer` after Android peer approval. Android creates an answer using the prefixed `io.github.webrtc-sdk:android-prefixed:150.7871.10` library, gathers LAN ICE candidates, derives a safety number in `WebRtcIdentity.kt`, and displays it beside the approved peer in the Android UI. No STUN/TURN servers are configured. The browser blocks its own application sends/message delivery until the user enters the number displayed on Android. The Android side currently displays but does not confirm the number, and its DataChannel observer ignores application messages. Therefore this is identity-check scaffolding, not yet a proven mutually authenticated channel. The two implementations have not been exercised together on physical devices. If either SDP contains zero or multiple distinct SHA-256 fingerprints, fail closed.
 
 Both devices display the number. Users must compare all digits. A mismatch, rejection, or timeout closes the peer connection. Only after both sides confirm may application data flow. This manual comparison authenticates the negotiated DTLS identities against a signaling intermediary; it is not a password or bearer token.
 
