@@ -11,6 +11,7 @@ type MockDataChannel = {
 
 function mockDataChannel(): MockDataChannel {
   const listeners = new Set<(data: string | ArrayBuffer) => void>();
+  const closeListeners = new Set<() => void>();
   const sentControls: Array<Record<string, unknown>> = [];
   const sentChunks: Uint8Array[] = [];
   let offerDecision: "accept" | "reject" = "accept";
@@ -31,7 +32,7 @@ function mockDataChannel(): MockDataChannel {
           if (offerDecision === "accept") emit({ type: "transfer-accepted", transferId: message.transferId });
           else emit({ type: "transfer-rejected", transferId: message.transferId, reason: "Rejected on Android." });
         } else if (message.type === "transfer-finish") {
-          emit({ type: "transfer-result", transferId: message.transferId, savedTo: "Downloads/LocalDrop/sample.txt" });
+          emit({ type: "transfer-result", transferId: message.transferId, savedTo: "Downloads/LocalDrop/" + String(message.fileName ?? "sample.txt") });
         }
       } else if (data instanceof ArrayBuffer) {
         sentChunks.push(new Uint8Array(data.slice(0)));
@@ -44,6 +45,10 @@ function mockDataChannel(): MockDataChannel {
     onMessage: vi.fn((handler: (data: string | ArrayBuffer) => void) => {
       listeners.add(handler);
       return () => listeners.delete(handler);
+    }),
+    onClose: vi.fn((handler: () => void) => {
+      closeListeners.add(handler);
+      return () => closeListeners.delete(handler);
     }),
   } as unknown as VerifiedLocalDropChannel;
   return {
@@ -104,7 +109,7 @@ describe("sendFileToAndroid", () => {
   it("supports a zero-byte file without sending binary chunks", async () => {
     const mock = mockDataChannel();
     const destination = await sendFileToAndroid(mock.channel, new File([], "empty.bin"), () => {});
-    expect(destination).toBe("Downloads/LocalDrop/sample.txt");
+    expect(destination).toBe("Downloads/LocalDrop/empty.bin");
     expect(mock.sentChunks).toHaveLength(0);
     expect(mock.sentControls.map(item => item.type)).toEqual([
       "sender-hello", "transfer-offer", "transfer-finish",
