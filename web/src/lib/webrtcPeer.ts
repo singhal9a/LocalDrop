@@ -69,6 +69,31 @@ export class VerifiedLocalDropChannel {
     this.verified = true;
   }
 
+  get bufferedAmount(): number {
+    return this.channel.bufferedAmount;
+  }
+
+  async waitUntilOpen(timeoutMs = 30_000): Promise<void> {
+    if (this.channel.readyState === "open") return;
+    await new Promise<void>((resolve, reject) => {
+      const timeout = window.setTimeout(() => {
+        cleanup();
+        reject(new Error("Timed out waiting for the direct file channel."));
+      }, timeoutMs);
+      const onOpen = () => { cleanup(); resolve(); };
+      const onClose = () => { cleanup(); reject(new Error("The direct file channel closed.")); };
+      const cleanup = () => {
+        window.clearTimeout(timeout);
+        this.channel.removeEventListener("open", onOpen);
+        this.channel.removeEventListener("close", onClose);
+      };
+      this.channel.addEventListener("open", onOpen, { once: true });
+      this.channel.addEventListener("close", onClose, { once: true });
+      if (this.channel.readyState === "open") onOpen();
+      else if (this.channel.readyState === "closed") onClose();
+    });
+  }
+
   send(data: string | Blob | ArrayBuffer | ArrayBufferView): void {
     if (!this.verified) {
       throw new Error("Compare and confirm the safety number before sending data.");
