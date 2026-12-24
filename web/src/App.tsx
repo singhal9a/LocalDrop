@@ -31,6 +31,10 @@ export default function App() {
   const [showSplash,setShowSplash]=useState(true);
   const [splashLeaving,setSplashLeaving]=useState(false);
   useEffect(()=>{
+    if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){
+      setShowSplash(false);
+      return;
+    }
     const leaveTimer=window.setTimeout(()=>setSplashLeaving(true),1650);
     const splashTimer=window.setTimeout(()=>setShowSplash(false),2200);
     return ()=>{
