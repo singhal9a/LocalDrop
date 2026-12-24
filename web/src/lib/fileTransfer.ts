@@ -53,9 +53,11 @@ function waitForControl(
     resolvePromise = resolve;
     rejectPromise = reject;
   });
+  let unsubscribeClose = () => {};
   const cleanup = () => {
     window.clearTimeout(timeout);
     unsubscribe();
+    unsubscribeClose();
   };
   const finish = (message: TransferControl) => {
     if (settled) return;
@@ -78,6 +80,7 @@ function waitForControl(
         !message.type || !types.includes(message.type)) return;
     finish(message);
   });
+  unsubscribeClose = channel.onClose(() => fail(new Error("The direct connection closed before Android responded.")));
   timeout = window.setTimeout(
     () => fail(new Error("Timed out waiting for the Android receiver.")),
     timeoutMs,
@@ -135,6 +138,7 @@ function waitForTransferDecision(
     }
   });
 
+  unsubscribeClose = channel.onClose(() => fail(new Error("The direct connection closed before Android received the file offer.")));
   timeout = window.setTimeout(
     () => fail(new Error("Android did not acknowledge the file offer. The phone's receiver did not receive the request.")),
     15_000,
@@ -159,6 +163,7 @@ export async function sendFileToAndroid(
     channel.send(JSON.stringify({ type: "sender-hello", protocolVersion: TRANSFER_PROTOCOL_VERSION }));
   } catch (error) {
     ready.cancel(new Error("Could not start the Android receiver handshake."));
+    await ready.promise.catch(() => undefined);
     throw error;
   }
   const readyMessage = await ready.promise;
@@ -184,6 +189,7 @@ export async function sendFileToAndroid(
     }));
   } catch (error) {
     decision.cancel(new Error("Could not send the file offer to Android."));
+    await decision.promise.catch(() => undefined);
     throw error;
   }
   const response = await decision.promise;
@@ -210,6 +216,7 @@ export async function sendFileToAndroid(
       channel.send(JSON.stringify({ type: "transfer-finish", transferId }));
     } catch (error) {
       resultWaiter.cancel(new Error("Could not finish the transfer with Android."));
+      await resultWaiter.promise.catch(() => undefined);
       throw error;
     }
     const result = await resultWaiter.promise;
