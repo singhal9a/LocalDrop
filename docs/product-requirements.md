@@ -52,7 +52,7 @@ For Android-to-Android transfers, either Android device must be able to host the
 
 ## 6. UI and interaction requirements
 
-The UI should be simple, fast to understand, and familiar to people who have used ShareMe, while remaining visually distinct and privacy-transparent.
+The UI should be simple, fast to understand, and familiar to people who have used ShareMe, while remaining visually distinct and privacy-transparent. Apply the shared soft sage-and-sunshine visual system in [design-system.md](design-system.md): warm off-white canvas, sage/forest hierarchy, restrained sunshine-yellow highlights, rounded surfaces, readable contrast, and a short skippable launch reveal crediting Ankit Singhal.
 
 ### Android
 
