@@ -1,8 +1,8 @@
 # LocalDrop security design and implementation gates
 
-**Status: WebRTC DataChannel is the selected prototype direction. No cryptographic transport or file transfer is implemented yet.**
+**Status: WebRTC DataChannel is selected and initial browser/Android signalling scaffolds exist. End-to-end DTLS identity verification has not been validated on real devices, and no file transfer is implemented. This prototype is not approved for confidential use.**
 
-LocalDrop's core promise is local, private device-to-device transfer. The security boundary must be established before any file bytes or reusable credentials leave a device.
+LocalDrop's full product scope and UI acceptance criteria are defined in [product requirements](product-requirements.md). Its core promise is local, private device-to-device transfer. The security boundary must be established before any file bytes or reusable credentials leave a device.
 
 ## Threat model
 
