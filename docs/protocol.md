@@ -1,6 +1,6 @@
 # LocalDrop LAN protocol (development draft)
 
-This document distinguishes the implemented development pairing/signalling scaffold from the not-yet-implemented file-transfer protocol.
+This document describes the development pairing/signalling scaffold and the first computer-to-Android file-transfer direction.
 
 ## Current implementation: development only
 
@@ -9,9 +9,11 @@ This document distinguishes the implemented development pairing/signalling scaff
 - `POST /api/v1/pair` accepts a browser peer ID, display name, and six-digit pairing code; the server returns the internal session ID to the browser automatically.
 - The Android UI is the peer-approval surface. The browser polls `GET /api/v1/session/{sessionId}/peer/{peerId}/status` and detects approval automatically; users do not submit the pairing code a second time.
 - After Android host approval, `POST /api/v1/session/{sessionId}/webrtc/offer` accepts a browser SDP offer, session nonce, and role-bound peer IDs. Android creates a WebRTC answer and returns the answer SDP and derived safety number.
-- The Android peer connection registers a DataChannel observer, but does not process application messages or file bytes. The browser gates its own application sends/message delivery until the user confirms the Android safety number.
-- Real Android/browser connectivity and matching safety-number behavior have not been validated together on physical devices. The current UI does not implement a mutual two-endpoint confirmation protocol.
-- No file-byte endpoint or working file-transfer protocol is implemented.
+- Browser sends remain gated until the user confirms the safety number shown by Android; Android additionally requires per-file approval.
+- The browser-to-Android transfer path sends a metadata offer, waits for Android approval, streams 48 KiB ordered chunks with browser-side DataChannel backpressure, and finishes with a control message.
+- Android writes to a private temporary file and calculates SHA-256 while receiving. It publishes the file to Downloads/LocalDrop only after both declared size and digest match. Cancellation, oversize, mismatch, and file I/O errors discard the temporary data.
+- The first transfer implementation supports computer-to-Android only, one active file per peer, with a 1 GiB limit. Android-to-computer and Android-to-Android transfer remain pending.
+- The user's physical-device test has confirmed Android-to-Linux pairing; end-to-end file transfer still requires physical-device validation.
 - CORS is currently permissive for local browser development.
 
 **Do not use this endpoint on an untrusted network, for confidential transfers, or expose port 8765 to the public internet.** The six-digit code is a development pairing convenience, not a cryptographic transport credential. HTTP permits a LAN observer or active attacker to read or alter pairing traffic.
@@ -46,9 +48,9 @@ Response while awaiting host approval:
 
 The browser receives the session ID in the response and polls the peer-status endpoint. It moves to the connected/approved UI automatically after the host approves the request.
 
-## DataChannel file-transfer protocol (proposed; not implemented)
+## DataChannel file-transfer protocol (computer-to-Android implemented; reverse direction pending)
 
-After the direct connection and endpoint identity checks are proven, WebRTC DataChannels are intended to carry file bytes. Local HTTP signalling must exchange only the information needed to establish the direct peer connection:
+The direct WebRTC DataChannel carries file bytes after browser-side safety-number confirmation and separate Android approval of each file. Local HTTP signalling must exchange only the information needed to establish the direct peer connection:
 
 - Session ID and a random 128-bit session nonce.
 - Initiator and responder peer IDs with fixed roles.
@@ -74,14 +76,16 @@ The browser helpers in `web/src/lib/webrtcIdentity.ts` and `web/src/lib/webrtcPe
 
 Both devices display the number. Users must compare all digits. A mismatch, rejection, or timeout closes the peer connection. Only after both sides confirm may application data flow. This manual comparison authenticates the negotiated DTLS identities against a signaling intermediary; it is not a password or bearer token.
 
-### After identity verification
+### Transfer control messages
 
-- Host explicitly approves the peer.
-- Sender proposes transfer metadata (safe display name, declared size, media type, digest).
-- Receiver explicitly approves every incoming transfer.
-- File bytes flow only over the established DTLS-protected DataChannel.
-- Stream bounded chunks with backpressure, enforce receiver-side quotas, and compute SHA-256 while receiving.
-- Publish the destination only after digest verification; remove partial data on cancellation, error, disconnect, or expiry.
+- `transfer-offer`: transfer ID, display name, declared byte size, MIME type, and SHA-256 digest.
+- `transfer-accepted` / `transfer-rejected`: Android's per-file approval decision.
+- Binary DataChannel messages: 48 KiB ordered chunks, with browser-side buffered-amount backpressure.
+- `transfer-finish`: end-of-stream marker.
+- `transfer-result` / `transfer-failed`: Android verification outcome and save location.
+- `transfer-cancel`: sender cancellation.
+
+The Android receiver accepts one active file per peer, caps it at 1 GiB, writes to private cache while hashing, and publishes to Downloads/LocalDrop only after size and SHA-256 match. Failed, cancelled, oversized, and mismatched transfers do not appear as completed downloads.
 
 ## Security requirements before file transfer
 
@@ -91,9 +95,10 @@ Both devices display the number. Users must compare all digits. A mismatch, reje
 - [ ] Tampered SDP / MITM test produces different safety numbers and blocks the channel.
 - [ ] Origin validation and CSRF protections on local signaling.
 - [ ] Peer capability tokens are random, peer-scoped, session-scoped, and revocable.
-- [ ] Every transfer requires receiver approval and server-side limits.
-- [ ] DataChannel backpressure, bounded chunks, cancellation, quotas, and cleanup are tested.
-- [ ] SHA-256 mismatch prevents completion.
+- [x] The first direction requires Android approval per file and enforces a 1 GiB receive limit.
+- [x] The browser sends bounded 48 KiB chunks and applies buffered-amount backpressure.
+- [x] Android calculates SHA-256 before publishing a received file and deletes temporary files on cancellation or validation failure.
+- [ ] Device-level tests cover real transfers, tampered payloads, cancellation, disconnect cleanup, and large files.
 - [ ] Physical Android + Chrome/Chromium + Firefox interoperability tests pass.
 
-No file-byte routes should be added to the current Ktor HTTP server. The browser intentionally keeps file sending disabled.
+No file-byte routes should be added to the current Ktor HTTP server. The browser currently exposes the computer-to-Android send path; phone-to-computer remains disabled.
