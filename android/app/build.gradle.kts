@@ -42,6 +42,7 @@ android {
         if (hasStableSigning) {
             create("stableDistribution") {
                 storeFile = file(stableKeystorePath!!)
+                storeType = "PKCS12"
                 storePassword = stableStorePassword
                 keyAlias = stableKeyAlias
                 keyPassword = stableKeyPassword
