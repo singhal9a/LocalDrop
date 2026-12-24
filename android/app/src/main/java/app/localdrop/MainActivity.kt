@@ -264,14 +264,71 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    "Connect devices on your local Wi-Fi. No desktop app is needed for the browser experience.",
+                    "Choose what you want to do. Connect over your local Wi-Fi.",
                     color = LocalDropPalette.muted,
                     fontSize = 14.sp,
                     lineHeight = 21.sp
                 )
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = LocalDropPalette.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text("↑", color = LocalDropPalette.forest, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Send", color = LocalDropPalette.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Send files from this phone to a nearby device.", color = LocalDropPalette.muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Spacer(Modifier.weight(1f))
+                        Surface(color = LocalDropPalette.sunshineSoft, shape = CircleShape) {
+                            Text("COMING SOON", modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), color = LocalDropPalette.warning, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+                        }
+                    }
+                }
+                Card(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = LocalDropPalette.sageLight),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text("↓", color = LocalDropPalette.forestDeep, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        Text("Receive", color = LocalDropPalette.forestDeep, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text("Let a nearby device connect to this phone.", color = LocalDropPalette.forestDeep, fontSize = 11.sp, lineHeight = 16.sp)
+                        Spacer(Modifier.weight(1f))
+                        Button(
+                            onClick = onStart,
+                            enabled = snapshot == null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = LocalDropPalette.forest, contentColor = Color.White)
+                        ) {
+                            Text(if (snapshot == null) "Start receiving" else "Session active", fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+
             if (snapshot == null) {
+                Text(
+                    "Receive mode starts a temporary local session and displays the address and pairing code for your computer browser.",
+                    color = LocalDropPalette.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            } else {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
