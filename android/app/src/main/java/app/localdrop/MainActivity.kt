@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -109,27 +111,7 @@ private fun LocalDropApp(
 
 @Composable
 private fun LocalDropMark(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 44.dp) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.32f))
-            .background(LocalDropPalette.sageLight),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            "L",
-            color = LocalDropPalette.forestDeep,
-            fontSize = (size.value * 0.58f).sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(size * 0.16f)
-                .size(size * 0.17f)
-                .background(LocalDropPalette.sunshine, CircleShape)
-        )
-    }
+    Image(painter = painterResource(id = R.drawable.ic_localdrop_mark), contentDescription = "LocalDrop", modifier = modifier.size(size))
 }
 
 @Composable
@@ -396,6 +378,31 @@ private fun LocalDropScreen(onStart: () -> Unit, onStop: () -> Unit) {
                                     onClick = { LocalDropServer.approve(peer.peerId) },
                                     shape = RoundedCornerShape(12.dp)
                                 ) { Text("Approve") }
+                            }
+                        }
+                    }
+                }
+                if (session.transfers.isNotEmpty()) {
+                    Text("File transfers", color = LocalDropPalette.ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    session.transfers.forEach { transfer ->
+                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = LocalDropPalette.surface)) {
+                            Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(transfer.fileName, color = LocalDropPalette.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("${transfer.size / 1024} KB · ${transfer.status}", color = LocalDropPalette.muted, fontSize = 11.sp)
+                                when (transfer.status) {
+                                    "pending" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(onClick = { LocalDropServer.approveTransfer(transfer.transferId) }) { Text("Accept file") }
+                                        OutlinedButton(onClick = { LocalDropServer.rejectTransfer(transfer.transferId) }) { Text("Reject") }
+                                    }
+                                    "receiving" -> {
+                                        val progress = if (transfer.size == 0L) 0f else (transfer.bytesReceived.toFloat() / transfer.size.toFloat()).coerceIn(0f, 1f)
+                                        LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth())
+                                        Text("${transfer.bytesReceived / 1024} / ${transfer.size / 1024} KB", color = LocalDropPalette.muted, fontSize = 10.sp)
+                                    }
+                                    "completed" -> Text("Verified and saved: ${transfer.savedTo.orEmpty()}", color = LocalDropPalette.forest, fontSize = 11.sp)
+                                    else -> Text(transfer.error ?: transfer.status, color = LocalDropPalette.warning, fontSize = 11.sp)
+                                }
                             }
                         }
                     }
