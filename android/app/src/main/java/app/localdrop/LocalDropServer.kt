@@ -114,6 +114,16 @@ object LocalDropServer {
                         call.respondBytes(html, ContentType.parse("text/html; charset=utf-8"))
                     }
                 }
+                get("/localdrop-icon.svg") {
+                    val icon = runCatching {
+                        webAssets.open("web/localdrop-icon.svg").use { it.readBytes() }
+                    }.getOrNull()
+                    if (icon == null) {
+                        call.respond(HttpStatusCode.NotFound, mapOf("error" to "ICON_NOT_FOUND"))
+                    } else {
+                        call.respondBytes(icon, ContentType.parse("image/svg+xml"))
+                    }
+                }
                 get("/assets/{file}") {
                     val fileName = call.parameters["file"].orEmpty()
                     if (fileName.isBlank() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
