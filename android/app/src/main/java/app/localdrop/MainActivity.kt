@@ -135,6 +135,12 @@ private fun LocalDropMark(modifier: Modifier = Modifier, size: androidx.compose.
 @Composable
 private fun LocalDropSplash(onFinished: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    val splashAlpha by animateFloatAsState(
+        targetValue = if (leaving) 0f else 1f,
+        animationSpec = tween(350),
+        label = "splash-alpha"
+    )
     val logoScale by animateFloatAsState(
         targetValue = if (entered) 1f else 0.78f,
         animationSpec = tween(700, easing = FastOutSlowInEasing),
@@ -158,12 +164,14 @@ private fun LocalDropSplash(onFinished: () -> Unit) {
 
     LaunchedEffect(Unit) {
         entered = true
-        delay(2050)
+        delay(1700)
+        leaving = true
+        delay(350)
         onFinished()
     }
 
     Box(
-        Modifier.fillMaxSize().background(LocalDropPalette.canvas),
+        Modifier.fillMaxSize().background(LocalDropPalette.canvas).graphicsLayer { alpha = splashAlpha },
         contentAlignment = Alignment.Center
     ) {
         Box(contentAlignment = Alignment.Center) {
