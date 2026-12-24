@@ -29,7 +29,7 @@ The GitHub Actions Android job performs these steps automatically.
 - Provides visible Send and Receive choices; Receive can start the current Android-hosted pairing session, while Send is explicitly marked as not yet implemented.
 - Creates a 10-minute session with a session ID and six-digit pairing code.
 - Accepts browser pairing by six-digit code at `POST /api/v1/pair`; returns the session ID internally to the browser.
-- Shows pending peers in the Android UI and allows explicit host approval. The browser polls approval status so users do not re-enter the code.
+- Shows pending peers in the Android UI and allows explicit host approval. The browser polls approval status, then automatically negotiates WebRTC so users do not re-enter the code or press a second connect button.
 - Applies a basic per-remote-address pairing-attempt limit.
 - Accepts an SDP offer from an already approved browser peer at `POST /api/v1/session/{sessionId}/webrtc/offer`.
 - Uses the prefixed Android WebRTC library to create an answer and gather LAN ICE candidates; no STUN/TURN servers are configured.
