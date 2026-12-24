@@ -1,6 +1,7 @@
 package app.localdrop
 
 import android.content.Context
+import android.content.res.AssetManager
 import io.ktor.server.application.*
 import io.ktor.server.engine.*
 import io.ktor.server.cio.*
@@ -14,6 +15,7 @@ import io.ktor.http.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import java.io.FileNotFoundException
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.SecureRandom
@@ -60,6 +62,7 @@ object LocalDropServer {
     fun start(context: Context) {
         if (engine != null) return
         appContext = context.applicationContext
+        val webAssets = context.applicationContext.assets
         sessionId = UUID.randomUUID().toString()
         pairingCode = "%06d".format(random.nextInt(1_000_000))
         expiresAt = System.currentTimeMillis() + SESSION_TTL_MS
@@ -76,6 +79,49 @@ object LocalDropServer {
                 allowMethod(HttpMethod.Options)
             }
             routing {
+                // Serve the compiled React app from the Android APK so the phone's
+                // displayed LAN URL opens a usable page on Windows/Linux browsers.
+                get("/") {
+                    val html = runCatching {
+                        webAssets.open("web/index.html").use { it.readBytes() }
+                    }.getOrNull()
+                    if (html == null) {
+                        call.respond(
+                            HttpStatusCode.ServiceUnavailable,
+                            mapOf("error" to "WEB_UI_NOT_BUNDLED", "message" to "The browser UI was not packaged into this build.")
+                        )
+                    } else {
+                        call.respondBytes(html, ContentType.parse("text/html; charset=utf-8"))
+                    }
+                }
+                get("/assets/{file}") {
+                    val fileName = call.parameters["file"].orEmpty()
+                    if (fileName.isBlank() || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\\\")) {
+                        call.respond(HttpStatusCode.BadRequest, mapOf("error" to "INVALID_ASSET_PATH"))
+                        return@get
+                    }
+                    val bytes = runCatching {
+                        webAssets.open("web/assets/$fileName").use { it.readBytes() }
+                    }.getOrNull()
+                    if (bytes == null) {
+                        call.respond(HttpStatusCode.NotFound, mapOf("error" to "ASSET_NOT_FOUND"))
+                    } else {
+                        val contentType = when (fileName.substringAfterLast('.', "").lowercase()) {
+                            "js" -> ContentType.parse("text/javascript")
+                            "css" -> ContentType.parse("text/css")
+                            "svg" -> ContentType.parse("image/svg+xml")
+                            "png" -> ContentType.parse("image/png")
+                            "jpg", "jpeg" -> ContentType.parse("image/jpeg")
+                            "woff" -> ContentType.parse("font/woff")
+                            "woff2" -> ContentType.parse("font/woff2")
+                            else -> ContentType.Application.OctetStream
+                        }
+                        call.respondBytes(bytes, contentType)
+                    }
+                }
+                get("/api/v1/health") {
+                    call.respond(mapOf("status" to "ok", "webUi" to "embedded"))
+                }
                 get("/api/v1/session") {
                     if (expired()) {
                         call.respond(HttpStatusCode.Gone, mapOf("error" to "SESSION_EXPIRED"))
